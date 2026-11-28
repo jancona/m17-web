@@ -329,8 +329,9 @@ func (l *Log) setPosition(p *StationPosition) {
 // used here.
 type (
 	mmdvmMsg struct {
-		Mode    string `json:"mode"`
-		Message string `json:"message"`
+		Timestamp string `json:"timestamp"`
+		Mode      string `json:"mode"`
+		Message   string `json:"message"`
 	}
 	modemMsg struct {
 		Open        bool   `json:"open"`
@@ -395,12 +396,14 @@ func (l *Log) Handle(payload []byte) error {
 				}
 				if v.Message != "" {
 					l.setGateway(v.Message)
+					l.gatewayLifecycle(v)
 				}
 			}
 		case "status":
 			var v mmdvmMsg
 			if err = json.Unmarshal(raw, &v); err == nil && v.Message != "" {
 				l.setGateway(v.Message)
+				l.gatewayLifecycle(v)
 			}
 		case "Modem":
 			var v modemMsg
@@ -459,6 +462,25 @@ func (l *Log) setGateway(msg string) {
 		msg = "running"
 	}
 	l.status.Gateway = msg
+}
+
+// gatewayLifecycle ends, as lost, the transmissions in progress that began
+// before the gateway started or stopped: that gateway won't report their
+// end. (One that got stuck, say, would otherwise stay "on air" for good.)
+// Going by the times means the retained copy of the message, which comes
+// again whenever we reconnect to the broker, ends nothing newer.
+func (l *Log) gatewayLifecycle(v mmdvmMsg) {
+	if !strings.HasSuffix(v.Message, "is starting") && !strings.HasSuffix(v.Message, "is stopping") {
+		return
+	}
+	t := l.parseTime(v.Timestamp)
+	for src, e := range l.current {
+		if e.Time.Before(t) {
+			e.Active, e.Lost, e.end = false, true, t
+			delete(l.current, src)
+			l.dirty = true
+		}
+	}
 }
 
 func (l *Log) voice(v m17Msg) {
