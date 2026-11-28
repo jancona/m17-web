@@ -192,6 +192,39 @@ func TestBadMessages(t *testing.T) {
 	}
 }
 
+// TestGatewayRestartEndsVoice: a transmission still in progress when the
+// gateway starts again (or stops) ends as lost, since that gateway will
+// never report its end; the retained copy of the message, arriving again
+// later, leaves a newer one alone.
+func TestGatewayRestartEndsVoice(t *testing.T) {
+	l := New("", 0)
+	msg := func(s string) {
+		t.Helper()
+		if err := l.Handle([]byte(s)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	starting := `{"status":{"timestamp":"2026-11-28T19:17:58.000Z","message":"m17-gateway is starting"}}`
+	msg(`{"M17":{"timestamp":"2026-11-28T19:11:58.000Z","src_callsign":"YITO.P7T4","dst_callsign":"UJM4SJNX/","source":"rf","action":"start"}}`)
+	msg(starting)
+	_, e := l.Snapshot()
+	if len(e) != 1 || e[0].Active || !e[0].Lost {
+		t.Fatalf("after the gateway started: %+v", e)
+	}
+	msg(`{"M17":{"timestamp":"2026-11-28T19:20:00.000Z","src_callsign":"N1ADJ","dst_callsign":"ALL","source":"rf","action":"start"}}`)
+	msg(starting) // the retained copy, after reconnecting to the broker
+	msg(`{"MMDVM":{"timestamp":"2026-11-28T19:17:58.000Z","message":"m17-gateway is starting"}}`)
+	_, e = l.Snapshot()
+	if len(e) != 2 || !e[0].Active {
+		t.Fatalf("a newer transmission was ended: %+v", e)
+	}
+	msg(`{"status":{"timestamp":"2026-11-28T19:21:00.000Z","message":"m17-gateway is stopping"}}`)
+	_, e = l.Snapshot()
+	if e[0].Active || !e[0].Lost {
+		t.Errorf("after the gateway stopped: %+v", e[0])
+	}
+}
+
 func TestGatewayRunning(t *testing.T) {
 	status := `{"status":{"timestamp":"2026-11-20T01:02:03.004Z","message":"m17-gateway is starting"}}`
 	modem := `{"Modem":{"timestamp":"2026-11-20T01:02:03.004Z","open":true,"description":"x"}}`
