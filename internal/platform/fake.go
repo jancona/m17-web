@@ -48,7 +48,7 @@ type Fake struct {
 
 // NewFake returns a Fake in its unconfigured state.
 func NewFake() *Fake {
-	return &Fake{
+	f := &Fake{
 		sys: newFakeSystem(),
 		current: Current{
 			Hostname:    "m17-hotspot",
@@ -93,6 +93,13 @@ func NewFake() *Fake {
 			{Name: "M17-QTC", Server: "158.101.153.161", Port: 17000},
 		},
 	}
+	// Placeholders, so the reflector list is long enough to scroll, as on a
+	// real hotspot (the host file has hundreds). Documentation addresses.
+	for i, c := range []string{"AUT", "BEL", "CAN", "CZE", "DEU", "ESP", "FIN", "FRA", "HRV", "HUN",
+		"ITA", "JPN", "NLD", "NOR", "POL", "PRT", "ROU", "SVK", "SWE", "ZAF"} {
+		f.reflectors = append(f.reflectors, Reflector{Name: "M17-" + c, Server: "192.0.2." + strconv.Itoa(i+1), Port: 17000})
+	}
+	return f
 }
 
 func (f *Fake) Current(ctx context.Context) (Current, error) {
