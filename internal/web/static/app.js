@@ -154,5 +154,38 @@
 				if (none) none.hidden = shown > 0;
 			});
 		});
+
+		// Reflector: bring the chosen one into view in its list (the list
+		// scrolls, not the page), and keep the "Selected:" line up to date.
+		var reflectors = document.getElementById("reflectors");
+		var chosen = document.getElementById("reflector-chosen");
+		var moduleSel = document.getElementById("module");
+		if (reflectors) {
+			var checked = reflectors.querySelector("input:checked");
+			if (checked) {
+				var li = checked.closest("li");
+				var top = li.getBoundingClientRect().top - reflectors.getBoundingClientRect().top + reflectors.scrollTop;
+				reflectors.scrollTop = Math.max(0, top - (reflectors.clientHeight - li.offsetHeight) / 2);
+			}
+		}
+		if (reflectors && chosen) {
+			var strong = function (text) {
+				var s = document.createElement("strong");
+				s.textContent = text;
+				return s;
+			};
+			var showChosen = function () {
+				var r = reflectors.querySelector("input:checked");
+				var name = r ? r.value : "";
+				chosen.textContent = "Selected: ";
+				if (name === "") {
+					chosen.append(strong("none"), " (RF only)");
+				} else {
+					chosen.append(strong(name), ", module ", strong(moduleSel ? moduleSel.value : ""));
+				}
+			};
+			reflectors.addEventListener("change", showChosen);
+			if (moduleSel) moduleSel.addEventListener("change", showChosen);
+		}
 	});
 })();

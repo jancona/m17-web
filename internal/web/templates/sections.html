@@ -234,12 +234,16 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 
 {{define "f-reflector"}}
 	{{if not .Admin}}<p>The reflector links your hotspot to other M17 users over the internet. You can change it later on the Station page.</p>{{end}}
+	{{$r := .Draft.Reflector}}{{$m := .Draft.Module}}
 	<fieldset>
 		<legend>Reflector</legend>
+		{{/* The choice, as it stands: the list is long, and the chosen one
+		     may be out of sight (app.js keeps this up to date). */}}
+		<p class="chosen" id="reflector-chosen" aria-live="polite">Selected:
+			{{if $r}}<strong>{{$r}}</strong>, module <strong>{{$m}}</strong>{{else}}<strong>none</strong> (RF only){{end}}</p>
 		<label for="reflector-filter" class="js-only sub">Search</label>
 		<input id="reflector-filter" type="search" class="js-only" placeholder="e.g. M17-USA" autocomplete="off"
 			autocapitalize="characters" data-filter="reflectors">
-		{{$r := .Draft.Reflector}}
 		<ul class="choices scroll" id="reflectors">
 			<li><label class="choice"><input type="radio" name="reflector" value="" {{if eq $r ""}}checked{{end}}>
 				<span>None: RF only, no internet link</span></label></li>
@@ -253,7 +257,6 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 	{{with index .Errors "reflector"}}<p class="error">{{.}}</p>{{end}}
 
 	<label for="module">Module</label>
-	{{$m := .Draft.Module}}
 	<select id="module" name="module" class="short" {{with index .Errors "module"}}aria-invalid="true"{{end}}>
 		{{range modules}}<option {{if eq . $m}}selected{{end}}>{{.}}</option>{{end}}
 	</select>
