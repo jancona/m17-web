@@ -42,6 +42,10 @@ type Draft struct {
 	TXFrequency float64 `json:"tx_mhz"`
 	Duplex      bool    `json:"duplex"`
 	Power       int     `json:"power"`
+	// DuplexOff is set when choosing the HAT turned duplex off, which
+	// HATKeys must then apply: the gateway doesn't start with a simplex
+	// HAT and duplex on
+	DuplexOff bool `json:"-"`
 	// RFLevel is the MMDVM_HS transmit power, 1-100 percent; 0 in a
 	// draft saved before it existed (then left as it is)
 	RFLevel int `json:"rf_level"`
@@ -516,13 +520,28 @@ func (d Draft) CallsignKeys() []platform.Setting {
 	return []platform.Setting{{Key: "callsign", Value: d.FullCallsign()}}
 }
 
+// SetHATType changes the HAT type. The CC1200 HAT is simplex, so choosing
+// it turns duplex off and transmits on the receive frequency.
+func (d *Draft) SetHATType(hat string) {
+	d.HATType = hat
+	if hat == "cc1200" && d.Duplex {
+		d.Duplex, d.DuplexOff = false, true
+		d.TXFrequency = d.RXFrequency
+	}
+}
+
 // HATKeys are the HAT type and, when it was detected, its serial speed.
+// If the HAT turned duplex off, they include that and the one frequency.
 func (d Draft) HATKeys() []platform.Setting {
 	var s keys
 	s.add("hat", d.HATType)
 	if d.ModemSpeed > 0 && d.HATType != "sx1255" {
 		// After hat, which sets the type's usual speed
 		s.add("modem_speed", strconv.Itoa(d.ModemSpeed))
+	}
+	if d.DuplexOff {
+		s.add("frequency", mhz(d.RXFrequency))
+		s.add("duplex", "false")
 	}
 	return s
 }

@@ -194,6 +194,8 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 	<label class="choice"><input type="checkbox" name="duplex" id="duplex" {{if .Draft.Duplex}}checked{{end}}>
 		Duplex: receive and transmit on different frequencies at the same time</label>
 	<p class="hint">Only with a duplex board (two radios), e.g. the MMDVM_HS_Dual_Hat.</p>
+	{{else}}
+	<p class="hint">The CC1200 HAT is simplex: it receives and transmits on the same frequency.</p>
 	{{end}}
 
 	<label for="rx_mhz"><span class="simplex-label">Frequency</span><span class="duplex-label">Receive frequency</span> (MHz)</label>

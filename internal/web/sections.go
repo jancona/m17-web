@@ -128,15 +128,12 @@ var sections = map[string]section{
 	"hat": {
 		ID: "hat", Title: "Radio HAT",
 		parse: func(s *Server, ctx context.Context, in sectionInput, d *settings.Draft) (settings.Problems, error) {
-			d.HATType = in.form.Get("hat_type")
+			d.SetHATType(in.form.Get("hat_type"))
 			// The speed the HAT answered at, if it's the type chosen; otherwise
 			// the type's usual speed
 			d.ModemSpeed = 0
 			if in.detected.Type == d.HATType && in.detected.Speed > 0 {
 				d.ModemSpeed = in.detected.Speed
-			}
-			if d.HATType == "cc1200" {
-				d.Duplex = false // the CC1200 HAT is simplex
 			}
 			// Without a detection (an admin page where Detect wasn't
 			// pressed), what the draft knows about the board stays

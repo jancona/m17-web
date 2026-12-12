@@ -159,6 +159,33 @@ func TestAdminDetectHAT(t *testing.T) {
 	}
 }
 
+// TestAdminSwitchToSimplexHAT: choosing the CC1200 HAT on a duplex hotspot
+// turns duplex off along with it, since the gateway wouldn't start.
+func TestAdminSwitchToSimplexHAT(t *testing.T) {
+	h := newHarness(t)
+	h.runWizard(h.client)
+	h.postFrom(h.client, "/admin/radio", "/admin/radio/hat", url.Values{"hat_type": {"sx1255"}})
+	h.postFrom(h.client, "/admin/radio", "/admin/radio/frequency", url.Values{
+		"rx_mhz": {"433.975"}, "tx_mhz": {"438.975"}, "duplex": {"on"}})
+	if got := h.lastApplied(); !slices.Contains(got, "duplex=true") {
+		t.Fatalf("applied %v, want duplex on", got)
+	}
+
+	h.postFrom(h.client, "/admin/radio", "/admin/radio/hat", url.Values{"hat_type": {"cc1200"}})
+	if got := h.lastApplied(); !slices.Equal(got, []string{"hat=cc1200", "frequency=433.975", "duplex=false"}) {
+		t.Errorf("applied %v, want duplex off and one frequency", got)
+	}
+	if _, _, body := h.get(h.client, "/admin/radio"); !strings.Contains(body, "The CC1200 HAT is simplex") {
+		t.Error("the Radio page doesn't say why there's no duplex setting")
+	}
+
+	// Already simplex: the frequency settings are left alone
+	h.postFrom(h.client, "/admin/radio", "/admin/radio/hat", url.Values{"hat_type": {"cc1200"}})
+	if got := h.lastApplied(); !slices.Equal(got, []string{"hat=cc1200"}) {
+		t.Errorf("applied %v, want only the HAT", got)
+	}
+}
+
 // TestRerunSetup: Run setup again opens the wizard with every step
 // reachable, starting from the current settings.
 func TestRerunSetup(t *testing.T) {
