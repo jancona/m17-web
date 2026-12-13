@@ -60,7 +60,18 @@ type Platform interface {
 	// Apply applies settings, given as m17-config.txt keys and values
 	// (callsign, wifi_ssid, frequency, ...). Settings that couldn't be
 	// applied come back as warnings; err is for a failure to apply at all.
+	// If a change needs a restart of the hotspot, it restarts by itself.
 	Apply(ctx context.Context, settings []Setting) (Result, error)
+
+	// ApplyNoRestart is Apply without that restart: a change that needs
+	// one waits until Reboot is called, and so do later changes to the
+	// gateway's settings. A system too old for this restarts anyway, and
+	// Result.Restarting says so.
+	ApplyNoRestart(ctx context.Context, settings []Setting) (Result, error)
+
+	// RestartPending is whether a change waits for a restart of the
+	// hotspot.
+	RestartPending() bool
 
 	// System is the rest, for the admin pages.
 	System
@@ -143,6 +154,8 @@ type Result struct {
 	// RebootNeeded is set when a change only takes effect after a reboot
 	// (the SX1255 HAT's overlay).
 	RebootNeeded bool
+	// Restarting is set when the hotspot is restarting by itself for it.
+	Restarting bool
 	// NetworkChanged is set when the WiFi settings changed, so the
 	// hotspot will reconnect, possibly leaving the setup access point.
 	NetworkChanged bool

@@ -345,12 +345,19 @@ func (s *Server) submitAdmin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if probs.OK() {
-			res, err := s.plat.Apply(ctx, def.keys(d))
+			// No restart by itself: other settings may need changing first
+			res, err := s.plat.ApplyNoRestart(ctx, def.keys(d))
 			if err != nil {
 				s.fail(w, r, err)
 				return
 			}
-			s.log.Info("settings applied", "section", id, "warnings", len(res.Warnings), "reboot", res.RebootNeeded, "network", res.NetworkChanged)
+			s.log.Info("settings applied", "section", id, "warnings", len(res.Warnings), "reboot", res.RebootNeeded, "restarting", res.Restarting, "network", res.NetworkChanged)
+			if res.RebootNeeded {
+				// The next page says a restart is due
+				s.mu.Lock()
+				s.healthAt = time.Time{}
+				s.mu.Unlock()
+			}
 			msg := "Saved."
 			if len(res.Warnings) > 0 {
 				msg = "Saved, with problems:"

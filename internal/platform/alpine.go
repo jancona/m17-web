@@ -502,6 +502,26 @@ func writeFileAtomic(path string, data []byte, mode os.FileMode) error {
 // ── Applying settings ─────────────────────────────────────────────────
 
 func (a *Alpine) Apply(ctx context.Context, settings []Setting) (Result, error) {
+	res, err := a.apply(ctx, settings)
+	res.Restarting = res.RebootNeeded
+	return res, err
+}
+
+func (a *Alpine) ApplyNoRestart(ctx context.Context, settings []Setting) (Result, error) {
+	res, err := a.apply(ctx, settings, "--no-reboot")
+	if err != nil && strings.Contains(err.Error(), "apply takes no arguments") {
+		// An admin helper without --no-reboot; it has applied nothing yet
+		return a.Apply(ctx, settings)
+	}
+	return res, err
+}
+
+func (a *Alpine) RestartPending() bool {
+	_, err := os.Stat(a.healthFiles().RebootNeeded)
+	return err == nil
+}
+
+func (a *Alpine) apply(ctx context.Context, settings []Setting, args ...string) (Result, error) {
 	var in strings.Builder
 	for _, s := range settings {
 		if strings.ContainsAny(s.Key+s.Value, "\n\r") || strings.Contains(s.Key, "=") {
@@ -509,7 +529,7 @@ func (a *Alpine) Apply(ctx context.Context, settings []Setting) (Result, error) 
 		}
 		in.WriteString(s.Key + "=" + s.Value + "\n")
 	}
-	out, err := a.helper(ctx, in.String(), "apply")
+	out, err := a.helper(ctx, in.String(), append([]string{"apply"}, args...)...)
 	if err != nil {
 		return Result{}, err
 	}

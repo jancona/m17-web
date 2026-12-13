@@ -274,9 +274,9 @@ func (s *Server) submitPanel(w http.ResponseWriter, r *http.Request, sess *auth.
 			s.expertPage(w, r, sess, text, &c, msg)
 		default:
 			s.log.Info("gateway settings file saved", "warnings", len(c.Warnings))
-			msg := "Saved. The gateway is restarting."
+			msg := "Saved. " + s.gatewayRestarts()
 			if len(c.Warnings) > 0 {
-				msg = "Saved, and the gateway is restarting. It ignores these settings:"
+				msg += " It ignores these settings:"
 			}
 			saved(msg, &platform.Result{Warnings: c.Warnings})
 		}
@@ -287,7 +287,7 @@ func (s *Server) submitPanel(w http.ResponseWriter, r *http.Request, sess *auth.
 			return fail(id, err)
 		}
 		s.log.Info("gateway settings file restored")
-		saved("The previous settings file is back. The gateway is restarting.", &platform.Result{})
+		saved("The previous settings file is back. "+s.gatewayRestarts(), &platform.Result{})
 		return probs, true
 
 	case "sysinfo/shutdown":
@@ -330,6 +330,15 @@ func (s *Server) expertPage(w http.ResponseWriter, r *http.Request, sess *auth.S
 	}
 	p.Notice = &notice{Section: "gatewayini", Message: msg, Result: res}
 	s.render(w, r, status, "admin", p)
+}
+
+// gatewayRestarts says what happens to the gateway after its settings file
+// changed: it restarts, unless the hotspot has to first.
+func (s *Server) gatewayRestarts() string {
+	if s.plat.RestartPending() {
+		return "The gateway uses the new settings after the hotspot restarts."
+	}
+	return "The gateway is restarting."
 }
 
 // restarting shows that the hotspot is restarting; the page reloads the

@@ -26,6 +26,8 @@ type fakeSystem struct {
 	gatewayINI, gatewayPrev string
 	// Reboots and Shutdowns count the calls, for tests.
 	Reboots, Shutdowns int
+	// restartPending: a HAT change waits for Reboot
+	restartPending bool
 	// Unsupported makes every System method fail as on an old image.
 	Unsupported bool
 	// health is what Health returns
@@ -337,6 +339,7 @@ func (f *Fake) Reboot(ctx context.Context) error {
 		return err
 	}
 	f.sys.Reboots++
+	f.sys.restartPending = false
 	return nil
 }
 
@@ -377,7 +380,11 @@ func (f *Fake) SetJob(name string, j JobStatus) {
 func (f *Fake) Health(ctx context.Context) ([]Problem, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return slices.Clone(f.sys.health), nil
+	ps := slices.Clone(f.sys.health)
+	if f.sys.restartPending {
+		ps = append(ps, restartProblem)
+	}
+	return ps, nil
 }
 
 // SetHealth sets what Health reports.

@@ -186,6 +186,39 @@ func TestAdminSwitchToSimplexHAT(t *testing.T) {
 	}
 }
 
+// TestAdminSwitchHATRestart: switching to a HAT that needs a restart waits
+// for the user, so other settings can be changed first.
+func TestAdminSwitchHATRestart(t *testing.T) {
+	h := newHarness(t)
+	h.runWizard(h.client)
+	h.postFrom(h.client, "/admin/radio", "/admin/radio/hat", url.Values{"hat_type": {"cc1200"}})
+	h.postFrom(h.client, "/admin/system", "/admin/system/sysinfo", url.Values{"action": {"reboot"}})
+	before, _ := h.fake.Counts()
+	const pending = "Restart the hotspot to finish switching"
+
+	h.postFrom(h.client, "/admin/radio", "/admin/radio/hat", url.Values{"hat_type": {"sx1255"}})
+	_, _, body := h.get(h.client, "/admin/radio")
+	if !strings.Contains(body, pending) || !strings.Contains(body, "Restart now") || !strings.Contains(body, "Change any other settings first") {
+		t.Errorf("the Radio page doesn't offer the restart:\n%s", body)
+	}
+	h.postFrom(h.client, "/admin/radio", "/admin/radio/frequency", url.Values{
+		"rx_mhz": {"433.975"}, "tx_mhz": {"438.975"}, "duplex": {"on"}})
+	if got := h.lastApplied(); !slices.Contains(got, "duplex=true") {
+		t.Errorf("applied %v, want duplex on", got)
+	}
+	if n, _ := h.fake.Counts(); n != before || !h.fake.RestartPending() {
+		t.Errorf("restarted without being asked (%d -> %d)", before, n)
+	}
+	if _, _, body = h.get(h.client, "/admin/station"); !strings.Contains(body, pending) {
+		t.Error("another page doesn't say a restart is due")
+	}
+
+	h.postFrom(h.client, "/admin/radio", "/admin/system/sysinfo", url.Values{"action": {"reboot"}})
+	if n, _ := h.fake.Counts(); n != before+1 || h.fake.RestartPending() {
+		t.Errorf("Restart now: %d restarts, want %d", n, before+1)
+	}
+}
+
 // TestRerunSetup: Run setup again opens the wizard with every step
 // reachable, starting from the current settings.
 func TestRerunSetup(t *testing.T) {
@@ -370,7 +403,7 @@ func TestAdminExpert(t *testing.T) {
 		t.Errorf("saved %q (previous kept: %v), want LF line ends", gc.Text, gc.HasPrevious)
 	}
 	_, _, body = h.get(h.client, "/admin/expert")
-	for _, want := range []string{"Saved, and the gateway is restarting", "Typo is ignored", "Go back to the previous file"} {
+	for _, want := range []string{"Saved. The gateway is restarting. It ignores these settings:", "Typo is ignored", "Go back to the previous file"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("after saving, no %q", want)
 		}

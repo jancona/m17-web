@@ -244,6 +244,22 @@ func (f *Fake) SetAdminPassword(ctx context.Context, password string) error {
 }
 
 func (f *Fake) Apply(ctx context.Context, settings []Setting) (Result, error) {
+	res, err := f.ApplyNoRestart(ctx, settings)
+	if res.Restarting = res.RebootNeeded; res.Restarting {
+		f.mu.Lock()
+		f.sys.restartPending = false
+		f.mu.Unlock()
+	}
+	return res, err
+}
+
+func (f *Fake) RestartPending() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.sys.restartPending
+}
+
+func (f *Fake) ApplyNoRestart(ctx context.Context, settings []Setting) (Result, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Applied = append(f.Applied, append([]Setting(nil), settings...))
@@ -264,8 +280,10 @@ func (f *Fake) Apply(ctx context.Context, settings []Setting) (Result, error) {
 			ssids = append(ssids, s.Value)
 			res.NetworkChanged = true
 		case s.Key == "hat":
-			if s.Value == "sx1255" && f.current.HATType != "sx1255" {
+			// The SX1255's audio interface is switched on or off
+			if (s.Value == "sx1255") != (f.current.HATType == "sx1255") {
 				res.RebootNeeded = true
+				f.sys.restartPending = true
 			}
 			f.current.HATType = s.Value
 		case s.Key == "reflector":

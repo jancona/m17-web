@@ -11,7 +11,13 @@
 		<p><strong>{{.Message}}</strong></p>
 		{{with .Result}}
 		{{range .Warnings}}<p>{{.}}</p>{{end}}
-		{{if .RebootNeeded}}<p>Restart the hotspot (System page) for this to take effect.</p>{{end}}
+		{{if .Restarting}}<p>The hotspot is restarting for this to take effect. It takes about a minute; then reload this page.</p>
+		{{else if .RebootNeeded}}<p>This takes effect when the hotspot restarts. Change any other settings first, then restart it here or on the System page.</p>
+		<form method="post" action="/admin/system/sysinfo" class="inline" data-confirm="Restart the hotspot now? Any QSO in progress is cut off.">
+			<input type="hidden" name="csrf" value="{{$p.CSRF}}">
+			<input type="hidden" name="action" value="reboot">
+			<button type="submit">Restart now</button>
+		</form>{{end}}
 		{{if .NetworkChanged}}<p>The hotspot is reconnecting to the network. If this page stops answering, find it at its new address.</p>{{end}}
 		{{end}}
 	</div>
