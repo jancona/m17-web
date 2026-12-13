@@ -435,7 +435,7 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 	{{else}}
 	{{with $os.AwaitingRestart}}
 	<div class="notice ok" role="status"><p><strong>System version {{.}} is installed.</strong> Restart to start it; if it doesn't start properly, the hotspot goes back to this version by itself.</p>
-		<div class="actions">{{template "panel-form" (dict "P" $p "Action" "reboot" "Label" "Restart now" "Class" "primary" "Confirm" "Restart the hotspot now? A QSO in progress is cut off.")}}</div></div>
+		<div class="actions">{{template "panel-form" (dict "P" $p "Action" "reboot" "Label" "Restart now" "Class" "primary" "Confirm" "Restart the hotspot now? Any QSO in progress is cut off.")}}</div></div>
 	{{end}}
 	{{if $u.InstallFailed}}
 	<div class="notice warn" role="status"><p><strong>The system update didn't install.</strong></p>
@@ -489,7 +489,7 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 	</dl>
 	<div class="actions">
 		{{template "panel-form" (dict "P" $p "Action" "shutdown" "Label" "Shut down" "Confirm" "Shut the hotspot down? It stays off until its power is turned off and on again.")}}
-		{{template "panel-form" (dict "P" $p "Action" "reboot" "Label" "Restart" "Class" "primary" "Confirm" "Restart the hotspot? A QSO in progress is cut off.")}}
+		{{template "panel-form" (dict "P" $p "Action" "reboot" "Label" "Restart" "Class" "primary" "Confirm" "Restart the hotspot? Any QSO in progress is cut off.")}}
 	</div>
 {{end}}
 
@@ -508,7 +508,7 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 		<a href="/admin/logs?log=gateway" class="button secondary">Gateway log</a>
 		{{if $g.Running}}
 		{{template "panel-form" (dict "P" $p "Action" "stop" "Label" "Stop" "Confirm" "Stop the gateway? The hotspot goes off the air until you start it again or restart the hotspot.")}}
-		{{template "panel-form" (dict "P" $p "Action" "restart" "Label" "Restart" "Class" "primary" "Confirm" "Restart the gateway? A QSO in progress is cut off.")}}
+		{{template "panel-form" (dict "P" $p "Action" "restart" "Label" "Restart" "Class" "primary" "Confirm" "Restart the gateway? Any QSO in progress is cut off.")}}
 		{{else}}
 		{{template "panel-form" (dict "P" $p "Action" "start" "Label" "Start" "Class" "primary")}}
 		{{end}}
@@ -537,7 +537,7 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 		<p class="hint">Each setting is described in <a href="https://github.com/jancona/m17/blob/master/docs/m17-gateway-configuration.md" target="_blank" rel="noopener noreferrer">the m17-gateway configuration guide</a>.</p>
 		<div class="actions">
 			<button type="submit" name="action" value="check" class="secondary">Check</button>
-			<button type="submit" name="action" value="save" class="primary" data-confirm="Save these settings and restart the gateway? A QSO in progress is cut off.">Save and restart the gateway</button>
+			<button type="submit" name="action" value="save" class="primary" data-confirm="Save these settings and restart the gateway? Any QSO in progress is cut off.">Save and restart the gateway</button>
 		</div>
 	</form>
 	{{if $e.HasPrevious}}
