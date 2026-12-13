@@ -120,6 +120,8 @@ func gatewayProblems(st gatewayLogState, running bool, age time.Duration, now ti
 type HealthFiles struct {
 	Runlevel string // the gateway's default-runlevel link
 	RunMode  string // m17os-netwatch's mode ("ap" while the setup access point is up)
+	// RebootNeeded exists while a settings change waits for a restart
+	RebootNeeded string
 }
 
 func (a *Alpine) healthFiles() HealthFiles {
@@ -130,8 +132,14 @@ func (a *Alpine) healthFiles() HealthFiles {
 	if h.RunMode == "" {
 		h.RunMode = "/run/m17os/mode"
 	}
+	if h.RebootNeeded == "" {
+		h.RebootNeeded = "/run/m17os/reboot-needed"
+	}
 	return h
 }
+
+// restartProblem: a settings change (another radio HAT) waits for a restart.
+var restartProblem = Problem{Level: "info", Title: "Restart the hotspot to finish switching the radio HAT. Until then the gateway keeps its old settings.", Page: "system"}
 
 // processAge finds the process named comm in procDir and how long it has
 // run (ok false if there's none).
@@ -169,6 +177,9 @@ func (a *Alpine) Health(ctx context.Context) ([]Problem, error) {
 	var ps []Problem
 	if readTrimmed(hf.RunMode) == "ap" {
 		ps = append(ps, Problem{Level: "warn", Title: "The hotspot has no network: its setup access point is on.", Page: "network"})
+	}
+	if a.RestartPending() {
+		ps = append(ps, restartProblem)
 	}
 	// The gateway, if it's meant to run and is set up
 	cur, _ := a.Current(ctx)

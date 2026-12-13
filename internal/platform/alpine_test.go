@@ -55,9 +55,12 @@ case "$1" in
 		printf -- '-48\t2437\t[WPA2-PSK-CCMP][ESS]\tHome\n-80\t2412\t[ESS]\tCafe Guest\n' ;;
 	gateway) [ "$2" = status ] && exit 0; exit 0 ;;
 	apply)
+		if [ $# -gt 1 ] && [ -f "`+dir+`/old-apply" ]; then
+			echo "admin-helper: apply takes no arguments" >&2; exit 2
+		fi
 		cat > "`+dir+`/applied"
 		echo "warning: invalid callsign 'X'"
-		echo "reboot: false"
+		if grep -q '^hat=' "`+dir+`/applied"; then echo "reboot: true"; else echo "reboot: false"; fi
 		echo "network: true"
 		echo "gateway: true" ;;
 	firmware-flash|firmware-status)
@@ -271,6 +274,44 @@ func TestAlpineApply(t *testing.T) {
 	}
 	if _, err := a.Apply(context.Background(), []Setting{{Key: "callsign", Value: "X\nuser_password=evil"}}); err == nil {
 		t.Error("a value with a line break was passed on")
+	}
+}
+
+// TestAlpineApplyNoRestart: the helper is asked not to restart the hotspot;
+// one too old for that restarts it, and the result says so.
+func TestAlpineApplyNoRestart(t *testing.T) {
+	a, dir := newTestAlpine(t)
+	ctx := context.Background()
+	hat := []Setting{{Key: "hat", Value: "cc1200"}}
+
+	res, err := a.ApplyNoRestart(ctx, hat)
+	if err != nil || !res.RebootNeeded || res.Restarting {
+		t.Errorf("ApplyNoRestart: %+v, %v", res, err)
+	}
+	if c := calls(t, dir); c[len(c)-1] != "apply --no-reboot" {
+		t.Errorf("helper called with %q", c[len(c)-1])
+	}
+	if res, err = a.Apply(ctx, hat); err != nil || !res.Restarting {
+		t.Errorf("Apply: %+v, %v", res, err)
+	}
+
+	os.WriteFile(filepath.Join(dir, "old-apply"), nil, 0o644)
+	os.Remove(filepath.Join(dir, "applied"))
+	res, err = a.ApplyNoRestart(ctx, hat)
+	if err != nil || !res.RebootNeeded || !res.Restarting {
+		t.Errorf("old helper: %+v, %v", res, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "applied")); string(b) != "hat=cc1200\n" {
+		t.Errorf("old helper got %q", b)
+	}
+
+	a.HealthPaths.RebootNeeded = filepath.Join(dir, "reboot-needed")
+	if a.RestartPending() {
+		t.Error("restart pending without the helper's file")
+	}
+	os.WriteFile(a.HealthPaths.RebootNeeded, nil, 0o644)
+	if ps, _ := a.Health(ctx); !a.RestartPending() || !slices.Contains(ps, restartProblem) {
+		t.Errorf("no pending restart: %v", ps)
 	}
 }
 
