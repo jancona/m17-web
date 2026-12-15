@@ -71,6 +71,11 @@ var adminPages = []adminPage{
 		{ID: "timezone", Title: "Time zone"},
 		{ID: "rerun", Title: "Run setup again", Button: "Run setup again"},
 	}},
+	{ID: "backup", Title: "Backup", Group: "Administration", Sections: []adminSection{
+		{ID: "backup", Title: "Back up", Panel: true, Help: "One file with this hotspot's settings: the gateway's, WiFi networks, passwords, SSH keys. Keep it to set up a new card the same way."},
+		{ID: "restore", Title: "Restore", Panel: true},
+		{ID: "copies", Title: "Settings from before a restore", Panel: true, Help: "Each restore first saves the settings it replaces. The last three are kept here."},
+	}},
 	{ID: "logs", Title: "Logs", Group: "Administration", Sections: []adminSection{
 		{ID: "logs", Title: "Logs", Panel: true},
 	}},
@@ -191,6 +196,23 @@ func (s *Server) newAdminPage(ctx context.Context, sess *auth.Session, ap adminP
 		}
 		if err != nil {
 			return nil, err
+		}
+	}
+	if ap.ID == "backup" {
+		v, err := s.loadBackupView(ctx, sess, false)
+		if err != nil {
+			return nil, err
+		}
+		if v.Unsupported {
+			for _, sec := range ap.Sections {
+				p.Panels.Unsupported[sec.ID] = true
+			}
+		}
+		p.Backup = &v
+		if v.Restore.Running() {
+			p.Refresh = 3
+		} else if v.Restarting() {
+			p.Refresh, p.RefreshURL = 20, "/admin/backup"
 		}
 	}
 	if _, ok := ap.section("hat"); ok {

@@ -35,6 +35,9 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 {{- else if eq .ID "gatewayini"}}{{template "p-gatewayini" .}}
 {{- else if eq .ID "logs"}}{{template "p-logs" .}}
 {{- else if eq .ID "firmware"}}{{template "p-firmware" .}}
+{{- else if eq .ID "backup"}}{{template "p-backup" .}}
+{{- else if eq .ID "restore"}}{{template "p-restore" .}}
+{{- else if eq .ID "copies"}}{{template "p-copies" .}}
 {{- end}}
 {{end}}
 
@@ -674,3 +677,123 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 {{end}}
 {{end}}
 
+
+{{/* The Backup page; p-restore is also the setup flow's restore page */}}
+{{define "p-backup"}}
+	<p><a class="button" href="/admin/backup/download" download>Download a backup</a></p>
+	<p class="hint">The file holds WiFi passwords, password hashes and SSH keys. Keep it somewhere private.</p>
+{{end}}
+
+{{define "p-restore"}}
+	{{$p := .}}{{$b := .Backup}}
+	{{if $b.Restore.Running}}
+	<div class="notice warn" role="status">
+		<p><strong>Restoring…</strong> Then the hotspot restarts. This page updates by itself.</p>
+		{{with $b.Restore.Log}}<pre class="log">{{range .}}{{.}}
+{{end}}</pre>{{end}}
+	</div>
+	{{else if $b.Restarting}}
+	<div class="notice ok" role="status">
+		<p><strong>Restored. The hotspot is restarting.</strong> It takes about a minute; this page reloads by itself. If the backup came from a hotspot with another name, find this one at that name now{{if not $b.Setup}}. Log in with the admin password from the backup, if it held one{{end}}.</p>
+	</div>
+	{{else}}
+	{{if eq $b.Restore.State "failed"}}
+	<div class="notice warn" role="alert">
+		<p><strong>The last restore didn't work.</strong> Nothing was changed{{if not $b.Setup}}, and the gateway was started again{{end}}.</p>
+		{{with $b.Restore.Log}}<pre class="log">{{range .}}{{.}}
+{{end}}</pre>{{end}}
+	</div>
+	{{end}}
+	{{with $b.Error}}<p class="error">{{.}}</p>{{end}}
+	{{with $b.Pending}}
+	{{template "backup-check" (dict "P" $p "B" .)}}
+	{{else}}
+	<form method="post" action="/admin/backup/upload" enctype="multipart/form-data">
+		<input type="hidden" name="csrf" value="{{$p.CSRF}}">
+		<label for="backup-file">Backup file</label>
+		<input id="backup-file" name="backup" type="file" accept=".zip,application/zip" required>
+		<p class="hint">A <code>m17-backup-….zip</code> file downloaded from a hotspot's Backup page. It's checked first; nothing changes until you choose Restore.</p>
+		<div class="actions"><button type="submit">Check this backup</button></div>
+	</form>
+	<details>
+		<summary>Restoring onto a new card without a browser</summary>
+		<p>Copy the backup file to the card's boot partition (the one a computer can open), next to <code>config.txt</code>. On its next start the hotspot restores the settings and deletes the file, since it holds passwords. If it can't be restored, it's renamed <code>….zip.failed</code> and the Events log says why. An <code>m17-config.txt</code> on the card is applied after the backup, so it can change the WiFi or the name.</p>
+	</details>
+	{{end}}
+	{{end}}
+{{end}}
+
+{{/* backup-check: what an uploaded backup holds and would change, with Restore */}}
+{{define "backup-check"}}
+	{{$p := .P}}{{$c := .B.Check}}
+	<div class="notice{{if not $c.OK}} warn{{end}}">
+		<p><strong>{{.B.Name}}</strong>{{if not $c.OK}}: this backup can't be restored.{{else}}: a backup of <strong>{{or $c.Hostname "a hotspot"}}</strong>{{with $c.Callsign}} ({{.}}){{end}}{{if not $c.Created.IsZero}}, made {{clock $c.Created}}{{with $c.Image}} on version {{.}}{{end}}{{end}}.{{end}}</p>
+		{{if $c.Errors}}<ul>{{range $c.Errors}}<li>{{.}}</li>{{end}}</ul>{{end}}
+		{{if $c.OK}}
+		<p><strong>What changes on this hotspot:</strong></p>
+		<ul class="changes">
+			{{if $c.CallsignChanges}}<li>Callsign: {{or $c.CurrentCallsign "none"}} → <strong>{{$c.Callsign}}</strong></li>{{end}}
+			{{if $c.NameChanges}}<li>Name: {{$c.CurrentHostname}} → <strong>{{$c.Hostname}}</strong>. After the restart, find it at {{$c.Hostname}}.local.</li>{{end}}
+			{{if $c.WiFiChanges}}<li>WiFi networks:{{with $c.WiFiAdded}} adds {{range $i, $n := .}}{{if $i}}, {{end}}<strong>{{$n}}</strong>{{end}}{{end}}{{if and $c.WiFiAdded $c.WiFiRemoved}};{{end}}{{with $c.WiFiRemoved}} removes {{range $i, $n := .}}{{if $i}}, {{end}}<strong>{{$n}}</strong>{{end}}{{end}}.</li>{{end}}
+			{{if $c.SSHChanges}}<li>SSH logins: the backup's keys replace this hotspot's.{{with $c.SSHAdded}} Adds {{range $i, $k := .}}{{if $i}}, {{end}}<strong>{{or $k.Comment $k.Fingerprint}}</strong>{{end}}.{{end}}{{with $c.SSHRemoved}} Removes {{range $i, $k := .}}{{if $i}}, {{end}}<strong>{{or $k.Comment $k.Fingerprint}}</strong>{{end}}: that computer can't log in with its key any more.{{end}}</li>{{end}}
+			{{if eq $c.HostKeys "replaced"}}<li>SSH host keys: the backup's replace this hotspot's. Computers that have logged in to {{or $c.CurrentHostname "this hotspot"}} with SSH will warn that its host key changed.</li>{{end}}
+			{{if not $c.NoticeableChanges}}<li>Its callsign, name, WiFi networks and SSH keys are the same as this hotspot's.</li>{{end}}
+		</ul>
+		<details>
+			<summary>Everything in the backup</summary>
+			{{if lt (len $c.Same) (len $c.Items)}}
+			<p>Different here, so replaced by the backup's:</p>
+			<ul>{{range $c.Items}}{{if not ($c.IsSame .)}}<li>{{backupItem .}}</li>{{end}}{{end}}</ul>
+			{{end}}
+			{{with $c.Same}}
+			<p>The same as this hotspot's, so nothing changes:</p>
+			<ul>{{range .}}<li>{{backupItem .}}</li>{{end}}</ul>
+			{{end}}
+			{{with $c.Missing}}<p class="hint">Not in this backup, so left as they are: {{range $i, $k := .}}{{if $i}}; {{end}}{{backupItem $k}}{{end}}.</p>{{end}}
+		</details>
+		{{end}}
+		{{with $c.Warnings}}<ul class="warning">{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+	</div>
+	{{if $c.OK}}
+	<form method="post" action="/admin/backup/restore" data-confirm="Restore these settings and restart the hotspot? Any QSO in progress is cut off.">
+		<input type="hidden" name="csrf" value="{{$p.CSRF}}">
+		{{if and $p.Admin $c.IdentityChanges}}
+		<fieldset>
+			<legend>Is this card replacing {{or $c.Hostname "the hotspot the backup came from"}}?</legend>
+			<label class="choice"><input type="radio" name="keep_identity" value="" checked>
+				<span>Yes: take {{if $c.NameChanges}}its name, {{$c.Hostname}}, and {{end}}its SSH host keys<br><span class="hint">This hotspot becomes {{or $c.Hostname "it"}}{{if $c.NameChanges}}, at {{$c.Hostname}}.local{{end}}.</span></span></label>
+			<label class="choice"><input type="radio" name="keep_identity" value="on">
+				<span>No, this is another hotspot: keep {{if $c.NameChanges}}the name {{$c.CurrentHostname}} and {{end}}this hotspot's SSH host keys<br><span class="hint">Everything else is restored. Use this to set up a second hotspot like {{or $c.Hostname "the first"}}, so the two don't share a {{if $c.NameChanges}}name and {{end}}SSH identity.</span></span></label>
+		</fieldset>
+		{{end}}
+		<div class="actions">
+			<button type="submit" class="primary">Restore and restart</button>
+		</div>
+	</form>
+	{{end}}
+	<form method="post" action="/admin/backup/cancel" class="inline">
+		<input type="hidden" name="csrf" value="{{$p.CSRF}}">
+		<button type="submit" class="secondary">{{if $c.OK}}Cancel{{else}}Choose another file{{end}}</button>
+	</form>
+{{end}}
+
+{{define "p-copies"}}
+	{{$p := .}}
+	{{with .Backup.Copies}}
+	<ul class="list">
+	{{range .}}
+		<li>
+			<span class="grow"><strong>{{clock .ModTime}}</strong><br><span class="ident">{{.Name}}</span></span>
+			<a class="button secondary" href="/admin/backup/copy/{{.Name}}" download>Download</a>
+			<form method="post" action="/admin/backup/use-copy" class="inline">
+				<input type="hidden" name="csrf" value="{{$p.CSRF}}">
+				<input type="hidden" name="name" value="{{.Name}}">
+				<button type="submit" class="secondary">Restore…</button>
+			</form>
+		</li>
+	{{end}}
+	</ul>
+	{{else}}
+	<p>None yet.</p>
+	{{end}}
+{{end}}

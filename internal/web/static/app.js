@@ -34,6 +34,8 @@
 		var a = e.target.closest && e.target.closest("a[href]");
 		if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 		if (a.target || a.origin !== location.origin) return;
+		if (a.hasAttribute("download")) return; // a file: the page stays
+
 		if (a.pathname === location.pathname && a.search === location.search && a.hash) return; // same page
 		busy();
 	});

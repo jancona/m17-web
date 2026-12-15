@@ -44,6 +44,11 @@ type Fake struct {
 	FlashErr error
 	flash    FlashStatus
 	flashEnd time.Time
+
+	// RestoreTime is how long a simulated restore takes (0: at once);
+	// RestoredKeepIdentity is the last restore's choice, for tests
+	RestoreTime          time.Duration
+	RestoredKeepIdentity bool
 }
 
 // NewFake returns a Fake in its unconfigured state.

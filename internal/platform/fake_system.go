@@ -32,6 +32,8 @@ type fakeSystem struct {
 	Unsupported bool
 	// health is what Health returns
 	health []Problem
+	// copies are the pre-restore copies, newest first
+	copies []fakeCopy
 	// NoCheckJob makes the "check" job unknown, as on an image whose
 	// helper checks the OS only
 	NoCheckJob bool

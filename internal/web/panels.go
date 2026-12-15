@@ -98,6 +98,8 @@ func (s *Server) loadPanel(ctx context.Context, p *page, id string, q url.Values
 		if p.Firmware.Status.Running() {
 			p.Refresh = 3
 		}
+	case "backup", "restore", "copies":
+		// newAdminPage loads the Backup page's view: it needs the session
 	case "logs":
 		p.Panels.LogNames = platform.LogNames
 		p.Panels.LogName = q.Get("log")

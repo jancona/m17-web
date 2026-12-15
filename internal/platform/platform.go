@@ -75,6 +75,8 @@ type Platform interface {
 
 	// System is the rest, for the admin pages.
 	System
+	// Backups are settings backups, for the Backup page.
+	Backups
 }
 
 // Current is the hotspot's current configuration.

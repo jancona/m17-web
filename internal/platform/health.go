@@ -122,6 +122,9 @@ type HealthFiles struct {
 	RunMode  string // m17os-netwatch's mode ("ap" while the setup access point is up)
 	// RebootNeeded exists while a settings change waits for a restart
 	RebootNeeded string
+	// BootDir is the boot partition, where a backup that couldn't be
+	// restored is left as m17-backup*.zip.failed
+	BootDir string
 }
 
 func (a *Alpine) healthFiles() HealthFiles {
@@ -134,6 +137,9 @@ func (a *Alpine) healthFiles() HealthFiles {
 	}
 	if h.RebootNeeded == "" {
 		h.RebootNeeded = "/run/m17os/reboot-needed"
+	}
+	if h.BootDir == "" {
+		h.BootDir = "/boot/firmware"
 	}
 	return h
 }
@@ -191,6 +197,10 @@ func (a *Alpine) Health(ctx context.Context) ([]Problem, error) {
 	// An update waiting for a restart, or a new version being checked
 	if st, err := a.OSStatus(ctx); err == nil {
 		ps = append(ps, osProblems(st)...)
+	}
+	// A backup on the boot partition that couldn't be restored
+	if failed, _ := filepath.Glob(filepath.Join(hf.BootDir, "m17-backup*.zip.failed")); len(failed) > 0 {
+		ps = append(ps, Problem{Level: "warn", Title: "A backup on the boot partition couldn't be restored: " + filepath.Base(failed[0]) + ". The Events log says why.", Page: "logs"})
 	}
 	// Storage and temperature
 	si, _ := a.SystemInfo(ctx)
