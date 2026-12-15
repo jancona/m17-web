@@ -11,6 +11,7 @@
 <link rel="icon" href="/setup/static/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/setup/static/apple-touch-icon.png">
 <link rel="stylesheet" href="/setup/static/style.css">
+<script src="/setup/static/theme.js"></script>
 <script src="/setup/static/app.js" defer></script>
 </head>
 <body{{if .Admin}} class="admin"{{else if .Dash}} class="dashboard"{{end}}>
@@ -20,6 +21,11 @@
 	<div class="toplinks">
 		{{if not .Public}}<a href="/">Dashboard</a>{{end}}
 		<a href="/dashboard/help">Help</a>
+		<select class="theme js-only" aria-label="Color theme" title="Color theme">
+			<option value="auto">Auto</option>
+			<option value="light">Light</option>
+			<option value="dark">Dark</option>
+		</select>
 		{{if and .LoggedIn (not .Admin)}}<a href="/admin/">Admin</a>{{else if .Public}}<a href="/admin/">Admin</a>{{end}}
 		{{if .LoggedIn}}
 		<form method="post" action="/setup/logout" class="logout">
