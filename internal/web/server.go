@@ -48,6 +48,10 @@ type Server struct {
 	detected   *detection        // the last HAT detection from the Radio page
 	health     []platform.Problem
 	healthAt   time.Time
+	// The Backup page, per session: an uploaded backup waiting for
+	// Restore, and a problem with the last upload
+	pending      map[string]*pendingRestore
+	backupErrors map[string]string
 }
 
 // appliedResult is what applying the wizard's settings did.
@@ -67,6 +71,9 @@ func New(plat platform.Platform, store *wizard.Store, log *slog.Logger) (*Server
 		pages:    map[string]*template.Template{},
 		mux:      http.NewServeMux(),
 		notices:  map[string]notice{},
+
+		pending:      map[string]*pendingRestore{},
+		backupErrors: map[string]string{},
 	}
 	if err := s.parseTemplates(); err != nil {
 		return nil, err
@@ -92,6 +99,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /setup/{step}", s.showStep)
 	s.mux.HandleFunc("POST /setup/{step}", s.submitStep)
 	s.adminRoutes()
+	s.backupRoutes()
 	s.dashboardRoutes()
 
 	// Captive-portal checks. While the setup access point is up, nginx
@@ -570,6 +578,8 @@ type page struct {
 	ID string
 	// Panels is what the admin pages' panels show
 	Panels panelData
+	// Backup is what the Backup page (or setup's restore page) shows
+	Backup *backupView
 	// Public is a page anyone may see (the dashboard); Dash is its data
 	Public bool
 	Dash   *dashData
@@ -742,6 +752,7 @@ func (s *Server) parseTemplates() error {
 			}
 			return fmt.Sprintf("%.1f%%", *f)
 		},
+		"backupItem": func(key string) string { return backupItemTitles[key] },
 		"band": func(mhz int) string {
 			if mhz >= 5000 {
 				return "5 GHz"
