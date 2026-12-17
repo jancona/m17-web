@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Title}} · M17 hotspot</title>
+<title>{{.Title}} · Cygnet</title>
 {{if and .Refresh .RefreshURL}}<meta http-equiv="refresh" content="{{.Refresh}};url={{.RefreshURL}}">{{else if .Refresh}}<meta http-equiv="refresh" content="{{.Refresh}}">{{end}}
 {{with .NoScriptRefresh}}<noscript><meta http-equiv="refresh" content="{{.}}"></noscript>{{end}}
 {{range .Styles}}<link rel="stylesheet" href="{{.}}">
@@ -17,7 +17,7 @@
 <body{{if .Admin}} class="admin"{{else if .Dash}} class="dashboard"{{end}}>
 <div class="busybar" aria-hidden="true"></div>
 <header class="top">
-	<div class="brand">M17 hotspot <span>{{if .Admin}}admin{{else if .Public}}dashboard{{else}}setup{{end}}</span></div>
+	<div class="brand">Cygnet <span>{{if .Admin}}admin{{else if .Public}}dashboard{{else}}setup{{end}}</span></div>
 	<div class="toplinks">
 		{{if not .Public}}<a href="/">Dashboard</a>{{end}}
 		<a href="/dashboard/help">Help</a>

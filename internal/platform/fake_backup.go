@@ -57,7 +57,7 @@ func (f *Fake) fakeRoot() (string, error) {
 		backup.AuthKeys:   keys.String(),
 		"/etc/dropbear/dropbear_ed25519_host_key": "host key of " + f.current.Hostname + "\n",
 		"/etc/hostname":      f.current.Hostname + "\n",
-		"/etc/m17os-release": "m17-hotspot-os\nVersion: " + f.sys.os.Running + "\n",
+		"/etc/m17os-release": "Cygnet\nVersion: " + f.sys.os.Running + "\n",
 	}
 	for p, c := range files {
 		full := filepath.Join(root, p)

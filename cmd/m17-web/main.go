@@ -1,4 +1,4 @@
-// m17-web is the M17 hotspot's web UI: the setup wizard now, its system
+// m17-web is Cygnet's web UI: the setup wizard now, its system
 // and admin pages and its dashboard later. It listens on localhost behind nginx, which sends
 // it /setup/ (and, while the setup access point is up, every captive-portal
 // check).

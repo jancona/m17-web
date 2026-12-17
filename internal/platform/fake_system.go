@@ -174,9 +174,9 @@ func (f *Fake) StartJob(ctx context.Context, name string) error {
 	now := time.Now().Unix()
 	switch name {
 	case "os-check":
-		f.sys.jobs[name] = JobStatus{State: "ok", Exit: 0, Started: now, Log: []string{"m17-hotspot-os update check", "Current:    2026.11.23.1", "Available:  2026.11.25.1 (2026-11-25)", "Signed:     true", "Status:     update available"}}
+		f.sys.jobs[name] = JobStatus{State: "ok", Exit: 0, Started: now, Log: []string{"Cygnet update check", "Current:    2026.11.23.1", "Available:  2026.11.25.1 (2026-11-25)", "Signed:     true", "Status:     update available"}}
 	case "os-install":
-		f.sys.jobs[name] = JobStatus{State: "ok", Exit: 0, Started: now, Log: []string{"Downloading m17-hotspot-os-2026.11.25.1.rootfs.tar.xz...", "Update 2026.11.25.1 installed to slot B.", "Reboot to activate it."}}
+		f.sys.jobs[name] = JobStatus{State: "ok", Exit: 0, Started: now, Log: []string{"Downloading cygnet17-2026.11.25.1.rootfs.tar.xz...", "Update 2026.11.25.1 installed to slot B.", "Reboot to activate it."}}
 		// As m17os-upgrade does: the new slot becomes active and pending
 		// before the restart
 		f.sys.os.SlotB, f.sys.os.ActiveSlot, f.sys.os.PreviousSlot, f.sys.os.Pending = "2026.11.25.1", "B", "A", true
