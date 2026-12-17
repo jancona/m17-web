@@ -240,7 +240,7 @@ func (m Manifest) FileName() string {
 
 func (m Manifest) encode() []byte {
 	var b bytes.Buffer
-	b.WriteString("# m17-hotspot-os settings backup\n")
+	b.WriteString("# Cygnet settings backup\n")
 	fmt.Fprintf(&b, "format=%d\n", m.Format)
 	fmt.Fprintf(&b, "created=%s\n", m.Created.UTC().Format(time.RFC3339))
 	fmt.Fprintf(&b, "hostname=%s\n", m.Hostname)

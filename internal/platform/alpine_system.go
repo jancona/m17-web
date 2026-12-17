@@ -19,7 +19,7 @@ import (
 // they can be replaced in tests.
 type SystemFiles struct {
 	Model      string // the board's model
-	OSRelease  string // m17-hotspot-os's release file
+	OSRelease  string // Cygnet's release file
 	Kernel     string
 	Uptime     string
 	Temp       string // millidegrees C

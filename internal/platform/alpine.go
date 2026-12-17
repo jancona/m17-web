@@ -23,9 +23,9 @@ import (
 	"github.com/jancona/m17-web/internal/hat"
 )
 
-// Alpine is the Platform on m17-hotspot-os. It reads what it may read
+// Alpine is the Platform on Cygnet. It reads what it may read
 // directly (the gateway's configuration, host files, time zones, the
-// dashboard's password hash) and does the rest through m17-hotspot-os's
+// dashboard's password hash) and does the rest through Cygnet's
 // admin helper, which m17-web may run as root through doas.
 type Alpine struct {
 	// Helper is the command that runs the admin helper.
@@ -61,7 +61,7 @@ type Alpine struct {
 	probeMu sync.Mutex
 }
 
-// NewAlpine returns the Platform for m17-hotspot-os, with its standard
+// NewAlpine returns the Platform for Cygnet, with its standard
 // paths.
 func NewAlpine() *Alpine {
 	return &Alpine{

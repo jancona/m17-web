@@ -208,7 +208,7 @@ func TestTxPower(t *testing.T) {
 func TestHelpPage(t *testing.T) {
 	ts := activityServer(t, nil)
 	code, body := fetch(t, ts.URL+"/dashboard/help")
-	for _, want := range []string{"<h1>Help</h1>", `href="#questions"`, "dashboard_password=", "M17-Setup-", `href="/admin/station"`} {
+	for _, want := range []string{"<h1>Help</h1>", `href="#questions"`, "dashboard_password=", "Cygnet-Setup-", `href="/admin/station"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("help page has no %q", want)
 		}

@@ -2,7 +2,7 @@
 // system: reading the hotspot's current settings, scanning for WiFi
 // networks, detecting the radio HAT, and applying settings.
 //
-// The Alpine/OpenRC implementation (m17-hotspot-os) calls a small
+// The Alpine/OpenRC implementation (Cygnet) calls a small
 // privileged helper through doas; Fake is for tests and for developing the
 // UI on a workstation (m17-web -dev). Other systems (Raspberry Pi OS with
 // the installer) can be added as further implementations.

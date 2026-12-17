@@ -481,7 +481,7 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 	<dl class="summary">
 		{{with $s.Board}}<dt>Board</dt><dd>{{.}}</dd>{{end}}
 		{{with $s.Modem}}<dt>Radio</dt><dd>{{.}}{{with $s.ModemIdent}}<br><span class="ident">{{.}}</span>{{end}}</dd>{{end}}
-		<dt>System</dt><dd>m17-hotspot-os {{or $s.OSVersion "unknown"}}{{with $s.Kernel}}<br><span class="hint">Linux {{.}}</span>{{end}}</dd>
+		<dt>System</dt><dd>Cygnet {{or $s.OSVersion "unknown"}}{{with $s.Kernel}}<br><span class="hint">Linux {{.}}</span>{{end}}</dd>
 		{{with $s.Hostname}}<dt>Name</dt><dd>{{.}}.local</dd>{{end}}
 		{{with $s.Addresses}}<dt>Addresses</dt><dd>{{range .}}{{.}}<br>{{end}}</dd>{{end}}
 		<dt>Up for</dt><dd>{{uptime $s.Uptime}}</dd>
