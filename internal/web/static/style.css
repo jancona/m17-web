@@ -340,9 +340,13 @@ table.feed-table td.msg { white-space: pre-wrap; }
 table.feed-table tr.active td { background: var(--ok-bg); font-weight: 600; }
 table.feed-table .sub { color: var(--muted); font-size: 13px; font-weight: 400; }
 table.feed-table .ph { display: none; }
-/* When there's no room for both, "2 h ago" goes under the time */
-table.feed-table td.c-when { white-space: normal; }
-table.feed-table td.c-when > * { white-space: nowrap; }
+/* In a narrow list "2 h ago" goes under the time, to leave room for the
+   Notes; a wide one keeps each entry on one line */
+.table-wrap { container-type: inline-size; }
+@container (max-width: 720px) {
+	table.feed-table td.c-when { white-space: normal; }
+	table.feed-table td.c-when > * { white-space: nowrap; }
+}
 /* A position (links to the map), and the Notes column's labels */
 a.gnss { display: inline-flex; vertical-align: -2px; color: var(--muted); }
 a.gnss:hover { color: var(--accent); }
