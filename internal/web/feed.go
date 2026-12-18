@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -74,8 +75,52 @@ func (p feedPrefs) ShowLink(show string) string {
 	return "?" + p.Query()
 }
 
-// filter returns up to max of the entries (newest first) that the prefs
-// show.
+// pager is which page of the list is shown. Pages after the first are of
+// the list as it was at a moment (At, in Unix nanoseconds), so that rows
+// don't move between pages while traffic comes in.
+type pager struct {
+	Page, Pages  int
+	At           int64
+	Newer, Older string // links; "" for none
+}
+
+// query is the query values for page n.
+func (p pager) query(n int) string {
+	return url.Values{"page": {strconv.Itoa(n)}, "at": {strconv.FormatInt(p.At, 10)}}.Encode()
+}
+
+// page returns the page of the entries (newest first) that the query asks
+// for, with rows entries to a page. The first page is always the latest.
+func (p feedPrefs) page(entries []activity.Entry, rows int, q url.Values) ([]activity.Entry, pager) {
+	pg := pager{Page: 1}
+	// The latest time, not the first entry's: a Pi has no clock of its own,
+	// so what it hears before the time is set can have an earlier one
+	for _, e := range entries {
+		pg.At = max(pg.At, e.Time.UnixNano())
+	}
+	n, err := strconv.Atoi(q.Get("page"))
+	at, err2 := strconv.ParseInt(q.Get("at"), 10, 64)
+	if err == nil && err2 == nil && n > 1 {
+		pg.Page, pg.At = n, at
+		entries = slices.DeleteFunc(slices.Clone(entries), func(e activity.Entry) bool { return e.Time.UnixNano() > at })
+	}
+	list := p.filter(entries, 0)
+	pg.Pages = max(1, (len(list)+rows-1)/rows)
+	pg.Page = min(pg.Page, pg.Pages)
+	if pg.Page == 2 {
+		pg.Newer = "?" + p.Query()
+	} else if pg.Page > 2 {
+		pg.Newer = "?" + p.Query() + "&" + pg.query(pg.Page-1)
+	}
+	if pg.Page < pg.Pages {
+		pg.Older = "?" + p.Query() + "&" + pg.query(pg.Page+1)
+	}
+	start := (pg.Page - 1) * rows
+	return list[start:min(start+rows, len(list))], pg
+}
+
+// filter returns up to max (0 for all) of the entries (newest first) that
+// the prefs show.
 func (p feedPrefs) filter(entries []activity.Entry, max int) []activity.Entry {
 	var out []activity.Entry
 	seen := map[string]bool{}
@@ -190,7 +235,8 @@ func isCallsign(call string) bool {
 }
 
 // ago is how long before now t was, briefly ("now", "33 s ago", "5 min
-// ago", "2 h ago", then the date). The page's script keeps it current.
+// ago", "2 h ago", "1 day ago", "16 days ago"). It's shown beside the time,
+// so it never repeats the date. The page's script keeps it current.
 func ago(t, now time.Time) string {
 	d := now.Sub(t)
 	switch {
@@ -202,6 +248,8 @@ func ago(t, now time.Time) string {
 		return strconv.Itoa(int(d.Minutes())) + " min ago"
 	case d < 24*time.Hour:
 		return strconv.Itoa(int(d.Hours())) + " h ago"
+	case d < 48*time.Hour:
+		return "1 day ago"
 	}
-	return t.Local().Format("Jan 2")
+	return strconv.Itoa(int(d.Hours()/24)) + " days ago"
 }

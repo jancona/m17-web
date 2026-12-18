@@ -104,7 +104,7 @@
 			<div><dt>Mode</dt><dd>{{mode .}}</dd></div>
 			{{end}}
 			{{with .BER}}<div><dt>BER</dt><dd>{{pct .}}</dd></div>{{end}}
-			<div><dt>{{if .Active}}Started{{else}}When{{end}}</dt><dd>{{clock .Time}}{{if not .Active}} · <time datetime="{{rfc3339 .Time}}" data-ago>{{ago .Time}}</time>{{end}}</dd></div>
+			<div><dt>{{if .Active}}Started{{else}}When{{end}}</dt><dd>{{$d.View.When .Time}}{{if not .Active}} · <time datetime="{{rfc3339 .Time}}" data-ago>{{ago .Time}}</time>{{end}}</dd></div>
 		</dl>
 	</section>
 	{{end}}
@@ -134,7 +134,7 @@
 			<tbody>
 			{{range $d.Entries}}
 			<tr{{if .Active}} class="active"{{end}}>
-				<td>{{clock .Time}} <time class="sub" datetime="{{rfc3339 .Time}}" data-ago>{{ago .Time}}</time></td>
+				<td class="c-when"><span>{{$d.View.When .Time}}</span> <time class="sub" datetime="{{rfc3339 .Time}}" data-ago>{{ago .Time}}</time></td>
 				<td><strong>{{template "call" .Src}}</strong>{{if .Position}} {{template "gnss" .}}{{end}}<span class="sub ph">{{template "via" .Source}}</span></td>
 				<td>{{.Dst}}{{if .Text}}<span class="sub ph msg">{{.Text}}</span>{{end}}</td>
 				<td class="c-via"><span class="via">{{if eq .Source "rf"}}RF{{else}}Net{{end}}</span></td>
@@ -146,6 +146,13 @@
 			</tbody>
 		</table>
 		</div>
+		{{with $d.Pager}}{{if gt .Pages 1}}
+		<nav class="pager" aria-label="Pages">
+			<span>{{with .Newer}}<a href="{{.}}" rel="prev">← Newer</a>{{end}}</span>
+			<span>Page {{.Page}} of {{.Pages}}</span>
+			<span>{{with .Older}}<a href="{{.}}" rel="next">Older →</a>{{end}}</span>
+		</nav>
+		{{end}}{{end}}
 		{{else if $d.Caller}}
 		<p class="empty">Nothing to show with these choices.</p>
 		{{else}}
@@ -158,17 +165,18 @@
 	<div class="card-head"><h2 id="msgs-h">Messages</h2><a href="/dashboard/messages">All messages</a></div>
 	{{range $d.Messages}}
 	<div class="msgline">
-		<div><strong>{{.Src}}</strong> → {{.Dst}} <span class="hint">{{clock .Time}}</span></div>
+		<div><strong>{{.Src}}</strong> → {{.Dst}} <span class="hint">{{$d.View.When .Time}}</span></div>
 		<div class="msgtext">{{.Text}}</div>
 	</div>
 	{{else}}
-	<p class="hint">No text messages heard yet.</p>
+	<p class="hint">No text messages heard{{or $d.View.Period " yet"}}.</p>
 	{{end}}
 </section>
 {{end}}
 {{end}}
 
 {{define "dash-messages"}}
+{{$d := .}}
 {{if not .Status.Broker}}
 <div class="notice warn"><p>Not connected to the hotspot's MQTT broker, so this page isn't being updated.</p></div>
 {{end}}
@@ -178,7 +186,7 @@
 	<tbody>
 	{{range .Messages}}
 	<tr>
-		<td>{{clock .Time}}</td>
+		<td>{{$d.View.When .Time}}</td>
 		<td><strong>{{template "call" .Src}}</strong><span class="sub ph">{{template "via" .Source}}</span></td>
 		<td>{{.Dst}}</td>
 		<td class="c-via"><span class="via">{{if eq .Source "rf"}}RF{{else}}Net{{end}}</span></td>
@@ -187,13 +195,14 @@
 	{{end}}
 	</tbody>
 </table>
-<p class="hint">The last {{len .Messages}} text message{{if ne (len .Messages) 1}}s{{end}} heard, newest first. The hotspot keeps up to 100.</p>
+<p class="hint">{{len .Messages}} text message{{if ne (len .Messages) 1}}s{{end}} heard{{.View.Period}}, newest first. The hotspot keeps up to 100. <a href="/dashboard/display">Change how far back to show</a></p>
 {{else}}
-<p>No text messages heard yet.</p>
+<p>No text messages heard{{or .View.Period " yet"}}.{{if .View.Days}} <a href="/dashboard/display">Change how far back to show</a>{{end}}</p>
 {{end}}
 {{end}}
 
 {{define "dash-map"}}
+{{$d := .}}
 {{if not .Status.Broker}}
 <div class="notice warn"><p>Not connected to the hotspot's MQTT broker, so this page isn't being updated.</p></div>
 {{end}}
@@ -205,19 +214,19 @@
 	{{range .Positions}}
 	<tr>
 		<td id="{{stationID .Callsign}}"><strong>{{template "call" .Callsign}}</strong> <span class="hint">{{stationType .StationType}}</span></td>
-		<td>{{clock .Time}}</td>
+		<td>{{$d.View.When .Time}}</td>
 		<td>{{coord .Latitude}}, {{coord .Longitude}}</td>
-		<td>{{altitude .Altitude}}</td>
-		<td>{{speed .Speed .Bearing}}</td>
+		<td>{{$d.View.Altitude .Altitude}}</td>
+		<td>{{$d.View.Speed .Speed .Bearing}}</td>
 		<td>{{template "via" .Source}}</td>
 	</tr>
 	{{end}}
 	</tbody>
 </table>
 </div>
-<p class="hint">Stations that sent their position in the last 30 days, newest first.</p>
+<p class="hint">Stations that sent their position{{.View.Period}}, newest first. <a href="/dashboard/display">Change how far back to show</a></p>
 {{else}}
-<p>No positions heard in the last 30 days. Stations send theirs when their radio has GPS turned on.</p>
+<p>No positions heard{{or .View.Period " yet"}}. Stations send theirs when their radio has GPS turned on.{{if .View.Days}} <a href="/dashboard/display">Change how far back to show</a>{{end}}</p>
 {{end}}
 {{end}}
 
@@ -238,11 +247,13 @@
 	<dt>Status</dt>
 	<dd>The reflector link, the radio, and the gateway (m17-gateway, the program that connects the radio to the reflector). The radio is <em>receiving</em> while a radio near the hotspot transmits to it, and <em>transmitting</em> while it sends traffic from the reflector, or its own replies such as an echo.</dd>
 	<dt>The list</dt>
-	<dd>Everything heard, newest first. <em>Radio</em> was heard on this hotspot's radio, with its BER (bit error rate; lower is better). <em>Network</em> came from the reflector, or is the hotspot's own reply. The buttons show only radio, network or message traffic. <em>Latest per station</em> keeps one line per station and mode; <em>Hide kerchunks</em> hides voice shorter than 1.5 seconds. This browser remembers your choices. Callsigns link to their QRZ page.</dd>
+	<dd>Everything heard, newest first. <em>Radio</em> was heard on this hotspot's radio, with its BER (bit error rate; lower is better). <em>Network</em> came from the reflector, or is the hotspot's own reply. The buttons show only radio, network or message traffic. <em>Latest per station</em> keeps one line per station and mode; <em>Hide kerchunks</em> hides voice shorter than 1.5 seconds. This browser remembers your choices. <em>Older</em> pages back through the last 200. Callsigns link to their QRZ page.</dd>
 	<dt>Messages</dt>
-	<dd>Text messages heard, newest first. The hotspot keeps the last 100.</dd>
+	<dd>Text messages heard, newest first. The hotspot keeps the last 100, and shows those from the last 30 days unless you choose otherwise in <a href="/dashboard/display">Display settings</a>.</dd>
 	<dt>Map</dt>
-	<dd>Where stations were when they last sent their position, over the last 30 days. Only radios with GPS turned on send one. The map itself comes from OpenStreetMap, so it needs the internet; the list of stations doesn't.</dd>
+	<dd>Where stations were when they last sent their position, over the last 30 days unless you choose otherwise in <a href="/dashboard/display">Display settings</a>. Only radios with GPS turned on send one. The map itself comes from OpenStreetMap, so it needs the internet; the list of stations doesn't.</dd>
+	<dt><a href="/dashboard/display">Display settings</a> (the gear)</dt>
+	<dd>The theme, 12- or 24-hour times, units, how far back messages and the map go, and how many rows the list shows at a time. They apply to this browser only. Times are in the hotspot's time zone.</dd>
 </dl>
 
 <h2 id="admin">The admin pages</h2>
@@ -255,7 +266,7 @@
 	<dt>Network</dt><dd>WiFi networks, the WiFi country, and the hotspot's name.</dd>
 	<dt>Updates</dt><dd>Checking for and installing updates, and when they run by themselves.</dd>
 	<dt>Security</dt><dd>The admin password, SSH keys and SSH logins.</dd>
-	<dt>System</dt><dd>The hardware and how it's doing; starting, stopping and restarting the gateway; the time zone; restarting and shutting down.</dd>
+	<dt>System</dt><dd>The hardware and how it's doing; starting, stopping and restarting the gateway; the time zone; clearing the history of what was heard; restarting and shutting down.</dd>
 	<dt>Logs</dt><dd>What the hotspot, the gateway and these pages have recorded.</dd>
 </dl>
 

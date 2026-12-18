@@ -69,6 +69,7 @@ var adminPages = []adminPage{
 		{ID: "sysinfo", Title: "This hotspot", Panel: true},
 		{ID: "gateway", Title: "Gateway", Panel: true, Help: "m17-gateway connects the radio to the reflector."},
 		{ID: "timezone", Title: "Time zone"},
+		{ID: "history", Title: "Clear history", Panel: true, Help: "What the dashboard has heard: the list, text messages and stations' positions."},
 		{ID: "rerun", Title: "Run setup again", Button: "Run setup again"},
 	}},
 	{ID: "backup", Title: "Backup", Group: "Administration", Sections: []adminSection{

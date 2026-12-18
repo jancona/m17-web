@@ -38,6 +38,7 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 {{- else if eq .ID "backup"}}{{template "p-backup" .}}
 {{- else if eq .ID "restore"}}{{template "p-restore" .}}
 {{- else if eq .ID "copies"}}{{template "p-copies" .}}
+{{- else if eq .ID "history"}}{{template "p-history" .}}
 {{- end}}
 {{end}}
 
@@ -284,9 +285,9 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 	{{with index .Errors "auto_update"}}<p class="error">{{.}}</p>{{end}}
 
 	<label for="update_hour">Hour to update</label>
-	{{$h := .Draft.UpdateHour}}
+	{{$h := .Draft.UpdateHour}}{{$v := .View}}
 	<select id="update_hour" name="update_hour" class="short">
-		{{range hours}}<option value="{{.}}" {{if eq . $h}}selected{{end}}>{{printf "%02d:00" .}}</option>{{end}}
+		{{range hours}}<option value="{{.}}" {{if eq . $h}}selected{{end}}>{{$v.Hour .}}</option>{{end}}
 	</select>
 	<p class="hint">In the hotspot's time zone ({{.Draft.TimeZone}}). It may restart then, so pick a quiet time.</p>
 	{{with index .Errors "update_hour"}}<p class="error">{{.}}</p>{{end}}
@@ -485,7 +486,7 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 		{{with $s.Hostname}}<dt>Name</dt><dd>{{.}}.local</dd>{{end}}
 		{{with $s.Addresses}}<dt>Addresses</dt><dd>{{range .}}{{.}}<br>{{end}}</dd>{{end}}
 		<dt>Up for</dt><dd>{{uptime $s.Uptime}}</dd>
-		{{if $s.HasTemp}}<dt>Temperature</dt><dd>{{printf "%.0f" $s.TempC}} °C</dd>{{end}}
+		{{if $s.HasTemp}}<dt>Temperature</dt><dd>{{$p.View.Temp $s.TempC}}</dd>{{end}}
 		{{with $s.MemTotal}}<dt>Memory</dt><dd>{{bytes $s.MemAvailable}} free of {{bytes .}}</dd>{{end}}
 		{{with $s.DiskTotal}}<dt>Storage</dt><dd>{{bytes $s.DiskFree}} free of {{bytes .}}</dd>{{end}}
 		{{with $s.Load}}<dt>Load</dt><dd>{{.}}</dd>{{end}}
@@ -494,6 +495,21 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 		{{template "panel-form" (dict "P" $p "Action" "shutdown" "Label" "Shut down" "Confirm" "Shut the hotspot down? It stays off until its power is turned off and on again.")}}
 		{{template "panel-form" (dict "P" $p "Action" "reboot" "Label" "Restart" "Class" "primary" "Confirm" "Restart the hotspot? Any QSO in progress is cut off.")}}
 	</div>
+{{end}}
+
+{{define "p-history"}}
+	{{with index .Errors "history"}}<p class="error">{{.}}</p>{{end}}
+	{{with .Panels.History}}
+	<dl class="summary">
+		<dt>In the list</dt><dd>{{.Entries}}</dd>
+		<dt>Text messages</dt><dd>{{.Messages}}</dd>
+		<dt>Positions</dt><dd>{{.Positions}}</dd>
+	</dl>
+	<p class="hint">The logs aren't changed. To only hide old messages and map pins, use <a href="/dashboard/display">Display settings</a>.</p>
+	<div class="actions">{{template "panel-form" (dict "P" $ "Action" "clear" "Label" "Clear history" "Confirm" "Delete everything the dashboard has heard, for everyone? This can't be undone.")}}</div>
+	{{else}}
+	<p class="hint">Live status is off, so there's no history.</p>
+	{{end}}
 {{end}}
 
 {{define "p-gateway"}}
@@ -727,7 +743,7 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 {{define "backup-check"}}
 	{{$p := .P}}{{$c := .B.Check}}
 	<div class="notice{{if not $c.OK}} warn{{end}}">
-		<p><strong>{{.B.Name}}</strong>{{if not $c.OK}}: this backup can't be restored.{{else}}: a backup of <strong>{{or $c.Hostname "a hotspot"}}</strong>{{with $c.Callsign}} ({{.}}){{end}}{{if not $c.Created.IsZero}}, made {{clock $c.Created}}{{with $c.Image}} on version {{.}}{{end}}{{end}}.{{end}}</p>
+		<p><strong>{{.B.Name}}</strong>{{if not $c.OK}}: this backup can't be restored.{{else}}: a backup of <strong>{{or $c.Hostname "a hotspot"}}</strong>{{with $c.Callsign}} ({{.}}){{end}}{{if not $c.Created.IsZero}}, made {{$p.View.DateTime $c.Created}}{{with $c.Image}} on version {{.}}{{end}}{{end}}.{{end}}</p>
 		{{if $c.Errors}}<ul>{{range $c.Errors}}<li>{{.}}</li>{{end}}</ul>{{end}}
 		{{if $c.OK}}
 		<p><strong>What changes on this hotspot:</strong></p>
@@ -783,7 +799,7 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 	<ul class="list">
 	{{range .}}
 		<li>
-			<span class="grow"><strong>{{clock .ModTime}}</strong><br><span class="ident">{{.Name}}</span></span>
+			<span class="grow"><strong>{{$p.View.DateTime .ModTime}}</strong><br><span class="ident">{{.Name}}</span></span>
 			<a class="button secondary" href="/admin/backup/copy/{{.Name}}" download>Download</a>
 			<form method="post" action="/admin/backup/use-copy" class="inline">
 				<input type="hidden" name="csrf" value="{{$p.CSRF}}">

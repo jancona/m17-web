@@ -19,7 +19,7 @@
 	--radius: 10px;
 	color-scheme: light dark;
 }
-/* Dark: chosen in the header (data-theme, set by theme.js), or Auto and
+/* Dark: chosen in Display settings (data-theme), or Auto and
    the device is dark. The two lists must stay the same. */
 :root[data-theme=light] { color-scheme: light; }
 :root[data-theme=dark] {
@@ -89,8 +89,8 @@ body {
 .brand span { color: var(--muted); }
 .toplinks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; white-space: nowrap; }
 .logout { margin: 0; }
-.toplinks select.theme { width: auto; padding: 2px 6px; font-size: 14px; }
-.js .toplinks select.theme { display: inline-block; }
+.toplinks a.gear { display: inline-flex; color: var(--muted); }
+.toplinks a.gear:hover { color: var(--accent); }
 /* On a phone the page says what it is; keep the header on one line */
 @media (max-width: 480px) { .toplinks { column-gap: 12px; } .brand span { display: none; } .logo { height: 22px; } }
 
@@ -328,6 +328,10 @@ form.toggles { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
 form.toggles label { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; font-size: 14px; color: var(--muted); }
 form.toggles button { padding: 4px 12px; }
 .empty { margin: 12px; }
+nav.pager { display: flex; justify-content: space-between; gap: 12px; margin: 10px 10px 2px; font-size: 14px; color: var(--muted); }
+nav.pager span { flex: 1; }
+nav.pager span:nth-child(2) { text-align: center; }
+nav.pager span:last-child { text-align: right; }
 table.feed-table { border-collapse: collapse; width: 100%; font-size: 15px; }
 table.feed-table th { text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--line); }
 table.feed-table td { padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
@@ -336,6 +340,9 @@ table.feed-table td.msg { white-space: pre-wrap; }
 table.feed-table tr.active td { background: var(--ok-bg); font-weight: 600; }
 table.feed-table .sub { color: var(--muted); font-size: 13px; font-weight: 400; }
 table.feed-table .ph { display: none; }
+/* When there's no room for both, "2 h ago" goes under the time */
+table.feed-table td.c-when { white-space: normal; }
+table.feed-table td.c-when > * { white-space: nowrap; }
 /* A position (links to the map), and the Notes column's labels */
 a.gnss { display: inline-flex; vertical-align: -2px; color: var(--muted); }
 a.gnss:hover { color: var(--accent); }
@@ -355,6 +362,7 @@ a.gnss:hover { color: var(--accent); }
 	table.feed-table .c-via, table.feed-table .c-ber, table.feed-table .c-notes { display: none; }
 	table.feed-table .sub, table.feed-table .ph { display: block; font-size: 12px; }
 	table.feed-table td.msg { display: table-cell; }
+	table.feed-table .sub.msg { white-space: normal; word-break: break-word; }
 	table.messages .c-notes { display: table-cell; }
 	table.messages td.msg { white-space: pre-wrap; }
 }
