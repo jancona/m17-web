@@ -2,6 +2,8 @@
 
 The web UI for [Cygnet](https://cygnet17.org), an SD card image for M17 hotspots and repeaters: the dashboard, the setup wizard and the admin pages, in one Go program. It replaced rpi-dashboard (nginx and PHP) in Cygnet 2026.11.25.4. It was called m17-admin until November 2026.
 
+<img src="https://cygnet17.org/assets/screenshots/dashboard.png" width="800" alt="The dashboard: a station on the air now, the list of everything heard, text messages, and a map of stations">
+
 - **Dashboard** (`/`, public): who's on the air or was last heard; the reflector, radio and gateway status; one feed of everything heard, with filters; text messages; a map of stations that sent their position; and a help page. It updates live.
 - **Setup wizard** (`/setup/`): admin password, WiFi, callsign, radio HAT and its firmware, frequency, reflector, automatic updates and SSH, in ten short steps that work on a phone. On a new hotspot it opens by itself from Cygnet's setup access point.
 - **Admin pages** (`/admin/`, behind the admin password): Station, Radio, Firmware, Expert (the gateway's whole ini, checked by the gateway before it's saved), Network, Updates, Security, System, Backup and Logs.
@@ -56,6 +58,10 @@ No web framework: the standard library (`net/http` routing, `html/template`, `em
 ## Packaging
 
 Cygnet installs m17-web from the [m17-apk](https://github.com/jancona/m17-apk) package repository (`m17-web` and `m17-web-openrc`), which builds a given commit of this repository.
+
+## Screenshots
+
+The documentation's screenshots are taken from the simulated hotspot by [`tools/screenshots`](tools/screenshots/). Take them again when the pages they show change.
 
 ## Tests
 
