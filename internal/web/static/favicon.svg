@@ -1,11 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="48 60.5 172 172">
-<!-- The M17 Project logo, from M17-Project/LinHT-hw
-     present/template/imgs/m17-logo.svg, without its shadow, squared up
-     for a browser tab. The M is white on a dark tab bar. -->
-<style>.m{stroke:#000}@media (prefers-color-scheme:dark){.m{stroke:#fff}}</style>
-<g fill="none" stroke-width="10" stroke-linecap="butt" stroke-linejoin="miter">
-<path class="m" d="m 55.85933,177 34.641017,-60 v 60 l 34.641013,-60 v 60"/>
-<path stroke="#ff0000" d="m 159.78238,177 v -60 l -17.2733,29.91823"/>
-<path stroke="#ff0000" d="m 177.73423,177 34.64102,-60 h -33.97049"/>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Cygnet">
+<title>Cygnet</title>
+<style>.s{fill:#1D3557}@media (prefers-color-scheme:dark){.s{fill:#E8ECF1}}</style>
+<g transform="translate(32 32) scale(1.1) translate(-31.8 -32.1)"><path class="s" d="M4 30 C9 34.5 16 34.5 23 34 C30 33.5 35 35.5 39.5 37 C35 30.5 33.3 24 35.6 17.8 C37.8 12 42.6 9.4 47 10.4 C49.4 11 50.8 12.4 51.2 14.2 L49.2 18.4 C47.2 19.4 45 19.2 43.4 17.8 C41 20.4 40.8 24 43 28 C46 33.4 53.4 36 53.4 43 C53.4 50.6 44 54 30 54 C15 54 5 47 4 30 Z"/><path d="M49.6 11.8 C53.8 13 57.2 15.6 59.6 18.8 C56 19.4 52.6 19.2 49 18.4 Z" fill="#E76F51"/></g>
 </svg>

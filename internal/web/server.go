@@ -766,10 +766,10 @@ func (s *Server) parseTemplates() error {
 	}
 	for _, n := range names {
 		name := strings.TrimSuffix(strings.TrimPrefix(n, "templates/"), ".html")
-		if name == "layout" || name == "sections" {
+		if name == "layout" || name == "sections" || name == "logo" {
 			continue
 		}
-		t, err := template.New("layout.html").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/sections.html", n)
+		t, err := template.New("layout.html").Funcs(funcs).ParseFS(templateFS, "templates/layout.html", "templates/sections.html", "templates/logo.html", n)
 		if err != nil {
 			return fmt.Errorf("template %s: %w", name, err)
 		}

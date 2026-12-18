@@ -17,7 +17,7 @@
 <body{{if .Admin}} class="admin"{{else if .Dash}} class="dashboard"{{end}}>
 <div class="busybar" aria-hidden="true"></div>
 <header class="top">
-	<div class="brand">Cygnet <span>{{if .Admin}}admin{{else if .Public}}dashboard{{else}}setup{{end}}</span></div>
+	<div class="brand">{{template "logo"}} <span>{{if .Admin}}admin{{else if .Public}}dashboard{{else}}setup{{end}}</span></div>
 	<div class="toplinks">
 		{{if not .Public}}<a href="/">Dashboard</a>{{end}}
 		<a href="/dashboard/help">Help</a>
