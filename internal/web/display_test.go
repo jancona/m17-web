@@ -161,6 +161,21 @@ func TestPaging(t *testing.T) {
 	}
 }
 
+// TestPagingClock: an entry from before the clock was set, earlier than
+// those below it, doesn't make the next page skip any.
+func TestPagingClock(t *testing.T) {
+	start := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	es := []activity.Entry{{Kind: "voice", Src: "BOOT", Time: start}}
+	for i := 30; i > 0; i-- {
+		es = append(es, activity.Entry{Kind: "voice", Src: fmt.Sprint("S", i), Time: start.Add(time.Duration(i) * time.Minute)})
+	}
+	_, pg := defaultPrefs.page(es, 25, nil)
+	q, _ := url.ParseQuery(strings.TrimPrefix(pg.Older, "?"))
+	if list, pg := defaultPrefs.page(es, 25, q); pg.Page != 2 || len(list) != 6 || list[0].Src != "S6" {
+		t.Errorf("page 2: %d rows, %+v", len(list), pg)
+	}
+}
+
 // TestClearHistory: only after logging in.
 func TestClearHistory(t *testing.T) {
 	act := activity.New("", 0)

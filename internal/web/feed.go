@@ -93,8 +93,10 @@ func (p pager) query(n int) string {
 // for, with rows entries to a page. The first page is always the latest.
 func (p feedPrefs) page(entries []activity.Entry, rows int, q url.Values) ([]activity.Entry, pager) {
 	pg := pager{Page: 1}
-	if len(entries) > 0 {
-		pg.At = entries[0].Time.UnixNano()
+	// The latest time, not the first entry's: a Pi has no clock of its own,
+	// so what it hears before the time is set can have an earlier one
+	for _, e := range entries {
+		pg.At = max(pg.At, e.Time.UnixNano())
 	}
 	n, err := strconv.Atoi(q.Get("page"))
 	at, err2 := strconv.ParseInt(q.Get("at"), 10, 64)
