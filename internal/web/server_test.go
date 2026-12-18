@@ -410,8 +410,11 @@ func TestCaptivePortalAndHeaders(t *testing.T) {
 	if code != 200 || !strings.Contains(css, "prefers-color-scheme") {
 		t.Errorf("static CSS: %d", code)
 	}
-	// The M17 logo as the tab icon, on every page
+	// The Cygnet swan as the tab icon, and the logo in the header
 	_, _, page := h.get(h.client, "/dashboard/")
+	if !strings.Contains(page, `<svg class="logo"`) {
+		t.Error("no logo in the header")
+	}
 	for _, icon := range []string{"/setup/static/favicon.svg", "/setup/static/favicon-32.png", "/setup/static/apple-touch-icon.png"} {
 		if !strings.Contains(page, `href="`+icon+`"`) {
 			t.Errorf("no link to %s", icon)

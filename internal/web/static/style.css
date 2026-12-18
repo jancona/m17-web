@@ -14,6 +14,8 @@
 	--error: #c62828;
 	--focus: #1f6feb55;
 	--live: #1a7f37;
+	--logo: #1d3557;
+	--logo-bill: #4a5563;
 	--radius: 10px;
 	color-scheme: light dark;
 }
@@ -36,6 +38,8 @@
 	--error: #ff7b7b;
 	--focus: #4c8dff66;
 	--live: #56d364;
+	--logo: #e8ecf1;
+	--logo-bill: #6b7a8c;
 }
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme=light]) {
@@ -53,6 +57,8 @@
 		--error: #ff7b7b;
 		--focus: #4c8dff66;
 		--live: #56d364;
+		--logo: #e8ecf1;
+		--logo-bill: #6b7a8c;
 	}
 }
 
@@ -77,13 +83,16 @@ body {
 	background: var(--card);
 	border-bottom: 1px solid var(--line);
 }
-.brand { font-weight: 700; letter-spacing: .01em; white-space: nowrap; }
-.brand span { color: var(--muted); font-weight: 400; }
+.brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.logo { height: 30px; width: auto; color: var(--logo); }
+.logo .cygnet-bill { fill: var(--logo-bill); }
+.brand span { color: var(--muted); }
 .toplinks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; white-space: nowrap; }
 .logout { margin: 0; }
 .toplinks select.theme { width: auto; padding: 2px 6px; font-size: 14px; }
 .js .toplinks select.theme { display: inline-block; }
-@media (max-width: 420px) { .toplinks { column-gap: 12px; } }
+/* On a phone the page says what it is; keep the header on one line */
+@media (max-width: 480px) { .toplinks { column-gap: 12px; } .brand span { display: none; } .logo { height: 22px; } }
 
 .progress { max-width: 640px; margin: 12px auto 0; padding: 0 16px; }
 .progress ol {
