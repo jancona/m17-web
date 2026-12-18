@@ -30,13 +30,10 @@
 			div.appendChild(document.createTextNode(text));
 		}
 		if (types[p.station_type]) line(types[p.station_type]);
-		line(new Date(p.time).toLocaleString());
-		if (p.altitude != null) line(Math.round(p.altitude) + " m (" + Math.round(p.altitude * 3.28084) + " ft)");
-		if (p.speed != null) {
-			line(p.speed === 0 ? "stopped" :
-				Math.round(p.speed) + " km/h (" + Math.round(p.speed * 0.621371) + " mph)" +
-				(p.bearing != null ? " heading " + p.bearing + "°" : ""));
-		}
+		// Written by the server, as the viewer's display settings say
+		line(p.when);
+		if (p.altitude_text) line(p.altitude_text);
+		if (p.speed_text) line(p.speed_text);
 		line(p.source === "rf" ? "heard on the radio" : "from the reflector");
 		return div;
 	}

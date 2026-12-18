@@ -101,7 +101,7 @@ func TestActivity(t *testing.T) {
 		t.Fatalf("GET /dashboard/messages: %d", code)
 	}
 	for _, want := range []string{"<h1>Messages</h1>", ">hi<", "&lt;b&gt;73&lt;/b&gt;", "PARROT", `data-live="/dashboard/messages/live"`,
-		`<a href="/dashboard/">← Dashboard</a>`, "The last 2 text messages"} {
+		`<a href="/dashboard/">← Dashboard</a>`, "2 text messages"} {
 		if !strings.Contains(msgs, want) {
 			t.Errorf("messages page has no %q", want)
 		}

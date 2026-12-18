@@ -183,7 +183,7 @@ func (s *Server) hatIdent(ctx context.Context, hatType string, status platform.F
 	det := s.detected
 	s.mu.Unlock()
 	if det != nil && time.Since(det.At) < detectionShown && det.HAT.Type == hatType && det.At.After(flashed) {
-		return det.HAT.Ident, "asked at " + det.At.Format("15:04")
+		return det.HAT.Ident, "asked at " + displayFrom(ctx).Time(det.At)
 	}
 	si, err := s.plat.SystemInfo(ctx)
 	if err != nil || si.ModemIdent == "" || si.Modem != hatType {
@@ -192,7 +192,7 @@ func (s *Server) hatIdent(ctx context.Context, hatType string, status platform.F
 	if status.Started > 0 && si.ModemAt.Before(flashed) {
 		return "", "" // from before the last flash
 	}
-	return si.ModemIdent, "the gateway's report when it started, " + si.ModemAt.Local().Format("Jan 2 15:04")
+	return si.ModemIdent, "the gateway's report when it started, " + displayFrom(ctx).DateTime(si.ModemAt)
 }
 
 // adminFirmware builds the admin Firmware page's form data.

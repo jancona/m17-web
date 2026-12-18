@@ -31,11 +31,16 @@ type panelData struct {
 	LogNames    []string
 	LogName     string
 	LogLines    []string
+	// History is how much the dashboard has kept (nil without a broker)
+	History *historyView
 	// Unsupported lists the panels the system is too old for
 	Unsupported map[string]bool
 	// NewSSID is the network name typed in the add form (kept on errors)
 	NewSSID string
 }
+
+// historyView counts what the dashboard has kept.
+type historyView struct{ Entries, Messages, Positions int }
 
 // loadPanel fetches what panel id shows. q is the page's query (the Logs
 // page's choice of log).
@@ -85,6 +90,11 @@ func (s *Server) loadPanel(ctx context.Context, p *page, id string, q url.Values
 	case "sysinfo":
 		p.Panels.Sys, err = s.plat.SystemInfo(ctx)
 		return err
+	case "history":
+		if s.activity != nil {
+			_, entries := s.activity.Snapshot()
+			p.Panels.History = &historyView{len(entries), len(s.activity.Messages(time.Time{})), len(s.activity.Positions(time.Time{}))}
+		}
 	case "gateway":
 		p.Panels.Gateway, err = s.plat.Gateway(ctx)
 		return note(err)
@@ -199,6 +209,17 @@ func (s *Server) submitPanel(w http.ResponseWriter, r *http.Request, sess *auth.
 			return probs, false
 		}
 		http.Redirect(w, r, "/admin/firmware", http.StatusSeeOther)
+		return probs, true
+
+	case "history/clear":
+		if s.activity == nil {
+			return fail("history", platform.ErrUnsupported)
+		}
+		if err := s.activity.Clear(); err != nil {
+			return fail("history", err)
+		}
+		s.log.Info("dashboard history cleared")
+		saved("The history is cleared.", &platform.Result{})
 		return probs, true
 
 	case "sshkeys/remove":

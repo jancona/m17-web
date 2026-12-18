@@ -134,7 +134,7 @@ func TestMaxAndSaveLoad(t *testing.T) {
 		t.Errorf("loaded: %+v", e)
 	}
 	// Text messages are kept apart, so all five survive
-	if m := l2.Messages(); len(m) != 5 || m[0].Time.Second() != 4 || m[4].Time.Second() != 0 {
+	if m := l2.Messages(time.Time{}); len(m) != 5 || m[0].Time.Second() != 4 || m[4].Time.Second() != 0 {
 		t.Errorf("loaded messages: %+v", m)
 	}
 	if err := New(filepath.Join(t.TempDir(), "none.json"), 0).Load(); err != nil {
@@ -156,14 +156,14 @@ func TestMessages(t *testing.T) {
 		ts := time.Date(2026, 11, 20, 2, 0, 0, 0, time.UTC).Add(time.Duration(i) * time.Second).Format(time.RFC3339)
 		msg(`{"M17":{"timestamp":"` + ts + `","src_callsign":"W1AW","dst_callsign":"ALL","source":"network","action":"start"}}`)
 	}
-	m := l.Messages()
+	m := l.Messages(time.Time{})
 	if len(m) != 1 || *m[0].Text != "hello" || m[0].Dst != "@ALL" {
 		t.Fatalf("messages after voice traffic: %+v", m)
 	}
 	for i := range MaxMessages + 5 {
 		msg(`{"M17Packet":{"timestamp":"2026-11-20T03:00:00Z","source":"network","src_callsign":"AA5RL","dst_callsign":"N1ADJ","protocol":5,"text":"` + string(rune('a'+i%26)) + `"}}`)
 	}
-	if m := l.Messages(); len(m) != MaxMessages || m[0].Src != "AA5RL" {
+	if m := l.Messages(time.Time{}); len(m) != MaxMessages || m[0].Src != "AA5RL" {
 		t.Errorf("got %d messages, want %d", len(m), MaxMessages)
 	}
 
@@ -174,7 +174,7 @@ func TestMessages(t *testing.T) {
 	if err := old.Load(); err != nil {
 		t.Fatal(err)
 	}
-	if m := old.Messages(); len(m) != 1 || *m[0].Text != "old" {
+	if m := old.Messages(time.Time{}); len(m) != 1 || *m[0].Text != "old" {
 		t.Errorf("messages from an old log: %+v", m)
 	}
 }
@@ -324,5 +324,47 @@ func TestPositions(t *testing.T) {
 	}
 	if p := l3.Positions(time.Time{}); len(p) != 1 || p[0].Callsign != "N1ADJ" || p[0].Longitude != -70 {
 		t.Errorf("positions from an old log: %+v", p)
+	}
+}
+
+// TestClear: everything heard goes, on disk too, but a transmission in
+// progress stays and still gets its end.
+func TestClear(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "log.json")
+	l := New(path, 0)
+	for _, m := range []string{
+		`{"M17Packet":{"timestamp":"2026-11-25T10:00:00Z","source":"rf","src_callsign":"N1ADJ","dst_callsign":"ALL","protocol":5,"text":"hi"}}`,
+		`{"M17GNSS":{"timestamp":"2026-11-25T10:00:01Z","source":"rf","src_callsign":"N1ADJ","latitude":42,"longitude":-71}}`,
+		`{"M17":{"timestamp":"2026-11-25T10:01:00Z","src_callsign":"DK1MI","dst_callsign":"ALL","source":"network","action":"start"}}`,
+	} {
+		if err := l.Handle([]byte(m)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	day := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
+	if len(l.Messages(day)) != 1 || len(l.Messages(day.Add(24*time.Hour))) != 0 || len(l.Positions(day)) != 1 {
+		t.Fatalf("before: %d messages, %d positions", len(l.Messages(day)), len(l.Positions(day)))
+	}
+	changed := l.Changed()
+	if err := l.Clear(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-changed:
+	default:
+		t.Error("the watchers weren't told")
+	}
+	if err := l.Handle([]byte(`{"M17":{"timestamp":"2026-11-25T10:01:05Z","source":"network","action":"end","duration":5}}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, es := l.Snapshot(); len(es) != 1 || es[0].Src != "DK1MI" || es[0].Active {
+		t.Errorf("entries after: %+v", es)
+	}
+	l2 := New(path, 0)
+	if err := l2.Load(); err != nil {
+		t.Fatal(err)
+	}
+	if _, es := l2.Snapshot(); len(es) != 1 || len(l2.Messages(time.Time{})) != 0 || len(l2.Positions(time.Time{})) != 0 {
+		t.Errorf("saved: %d entries, %d messages, %d positions", len(es), len(l2.Messages(time.Time{})), len(l2.Positions(time.Time{})))
 	}
 }

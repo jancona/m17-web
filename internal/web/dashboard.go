@@ -57,6 +57,10 @@ type dashData struct {
 	Caller *activity.Entry
 	// Prefs are the viewer's choices for the list
 	Prefs feedPrefs
+	// Pager is which page of the list Entries is
+	Pager pager
+	// View is how the viewer wants things shown
+	View displayPrefs
 	// Messages are the text messages, newest first (messages tab; the
 	// latest few on the status page)
 	Messages []activity.Entry
@@ -83,15 +87,9 @@ var dashTabs = []dashTab{
 	{"help", "/dashboard/help", "Help"},
 }
 
-// mapMaxAge: the map shows stations heard from in this time.
-const mapMaxAge = 30 * 24 * time.Hour
-
 // mapTiles is where the map's tiles come from, the one thing the dashboard
 // loads from outside the hotspot.
 const mapTiles = "https://tile.openstreetmap.org"
-
-// dashEntries is how many last-heard entries the dashboard shows.
-const dashEntries = 50
 
 // dashMessages is how many messages the status page shows.
 const dashMessages = 3
@@ -113,6 +111,8 @@ func (s *Server) dashboardRoutes() {
 	s.mux.HandleFunc("GET /dashboard/positions.json", s.positionsJSON)
 	s.mux.HandleFunc("GET /dashboard/help", s.dashboard("help"))
 	s.mux.HandleFunc("GET /dashboard/events", s.dashboardEvents)
+	s.mux.HandleFunc("GET /dashboard/display", s.displayPage)
+	s.mux.HandleFunc("POST /dashboard/display", s.saveDisplay)
 	// The pages they replace: the activity page, and rpi-dashboard's
 	for from, to := range replacedPages {
 		s.mux.HandleFunc("GET "+from, func(w http.ResponseWriter, r *http.Request) {
@@ -129,7 +129,8 @@ func (s *Server) dashPage(w http.ResponseWriter, r *http.Request, tab string) (*
 	if err != nil {
 		return nil, err
 	}
-	d := dashData{Tab: tab, Station: cur, Live: s.activity != nil}
+	view := displayFrom(r.Context())
+	d := dashData{Tab: tab, Station: cur, Live: s.activity != nil, View: view}
 	title, live := "Dashboard", "/dashboard/live"
 	for _, t := range dashTabs {
 		if t.ID == tab {
@@ -148,10 +149,10 @@ func (s *Server) dashPage(w http.ResponseWriter, r *http.Request, tab string) (*
 	case s.activity == nil:
 	case tab == "messages":
 		d.Status, _ = s.activity.Snapshot()
-		d.Messages = s.activity.Messages()
+		d.Messages = s.activity.Messages(view.Since())
 	case tab == "map":
 		d.Status, _ = s.activity.Snapshot()
-		d.Positions = s.activity.Positions(time.Now().Add(-mapMaxAge))
+		d.Positions = s.activity.Positions(view.Since())
 	default:
 		var entries []activity.Entry
 		d.Status, entries = s.activity.Snapshot()
@@ -166,8 +167,11 @@ func (s *Server) dashPage(w http.ResponseWriter, r *http.Request, tab string) (*
 		case len(entries) > 0:
 			d.Caller = &entries[0]
 		}
-		d.Entries = d.Prefs.filter(entries, dashEntries)
-		m := s.activity.Messages()
+		d.Entries, d.Pager = d.Prefs.page(entries, view.Rows, r.URL.Query())
+		if d.Pager.Page > 1 {
+			d.LivePath += "&" + d.Pager.query(d.Pager.Page)
+		}
+		m := s.activity.Messages(view.Since())
 		d.Messages = m[:min(len(m), dashMessages)]
 	}
 	refresh := 15
@@ -195,9 +199,19 @@ func (s *Server) dashboard(tab string) http.HandlerFunc {
 
 // positionsJSON is the stations' last positions, for the map's script.
 func (s *Server) positionsJSON(w http.ResponseWriter, r *http.Request) {
-	ps := []activity.StationPosition{}
+	// With the popup's text, as the viewer's display settings say
+	type pin struct {
+		activity.StationPosition
+		When     string `json:"when"`
+		Altitude string `json:"altitude_text,omitempty"`
+		Speed    string `json:"speed_text,omitempty"`
+	}
+	ps := []pin{}
 	if s.activity != nil {
-		ps = append(ps, s.activity.Positions(time.Now().Add(-mapMaxAge))...)
+		view := displayFrom(r.Context())
+		for _, p := range s.activity.Positions(view.Since()) {
+			ps = append(ps, pin{p, view.When(p.Time), view.Altitude(p.Position.Altitude), view.Speed(p.Position.Speed, p.Bearing)})
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(ps)

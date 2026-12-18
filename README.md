@@ -4,7 +4,7 @@ The web UI for [Cygnet](https://cygnet17.org), an SD card image for M17 hotspots
 
 <img src="https://cygnet17.org/assets/screenshots/dashboard.png" width="800" alt="The dashboard: a station on the air now, the list of everything heard, text messages, and a map of stations">
 
-- **Dashboard** (`/`, public): who's on the air or was last heard; the reflector, radio and gateway status; one feed of everything heard, with filters; text messages; a map of stations that sent their position; and a help page. It updates live.
+- **Dashboard** (`/`, public): who's on the air or was last heard; the reflector, radio and gateway status; one feed of everything heard, with filters; text messages; a map of stations that sent their position; and a help page. It updates live. Each browser has its own display settings (the gear): theme, 12- or 24-hour times, units, how far back messages and the map go, and rows per page.
 - **Setup wizard** (`/setup/`): admin password, WiFi, callsign, radio HAT and its firmware, frequency, reflector, automatic updates and SSH, in ten short steps that work on a phone. On a new hotspot it opens by itself from Cygnet's setup access point.
 - **Admin pages** (`/admin/`, behind the admin password): Station, Radio, Firmware, Expert (the gateway's whole ini, checked by the gateway before it's saved), Network, Updates, Security, System, Backup and Logs.
 

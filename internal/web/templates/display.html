@@ -1,0 +1,38 @@
+{{define "content"}}
+{{$v := .View}}
+<p class="hint">These apply to this browser only. They're saved as a cookie, and nobody else's view changes.</p>
+{{if .Display.Saved}}<div class="notice ok" role="status"><p><strong>Saved.</strong></p></div>{{end}}
+<form method="post" action="/dashboard/display">
+	<label for="theme">Theme</label>
+	<select id="theme" name="theme">
+		{{range .Display.Themes}}<option value="{{.Value}}"{{if eq .Value $v.Theme}} selected{{end}}>{{.Label}}</option>{{end}}
+	</select>
+
+	<label for="clock">Time format</label>
+	<select id="clock" name="clock">
+		{{range .Display.Clocks}}<option value="{{.Value}}"{{if eq .Value $v.Clock}} selected{{end}}>{{.Label}}</option>{{end}}
+	</select>
+	<p class="hint">Times are in the hotspot's time zone.</p>
+
+	<label for="units">Units</label>
+	<select id="units" name="units">
+		{{range .Display.Units}}<option value="{{.Value}}"{{if eq .Value $v.Units}} selected{{end}}>{{.Label}}</option>{{end}}
+	</select>
+	<p class="hint">For altitude, speed and temperature.</p>
+
+	{{$days := print $v.Days}}
+	<label for="days">Show messages and map pins from</label>
+	<select id="days" name="days">
+		{{range .Display.Days}}<option value="{{.Value}}"{{if eq .Value $days}} selected{{end}}>{{.Label}}</option>{{end}}
+	</select>
+	<p class="hint">Older ones are hidden, not deleted.</p>
+
+	{{$rows := print $v.Rows}}
+	<label for="rows">Dashboard list: rows per page</label>
+	<select id="rows" name="rows" class="short">
+		{{range .Display.Rows}}<option value="{{.Value}}"{{if eq .Value $rows}} selected{{end}}>{{.Label}}</option>{{end}}
+	</select>
+
+	<div class="actions"><a class="back" href="/dashboard/">← Dashboard</a><button type="submit">Save</button></div>
+</form>
+{{end}}

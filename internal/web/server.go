@@ -127,6 +127,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !strings.HasPrefix(r.URL.Path, "/setup/static/") {
 		h.Set("Cache-Control", "no-store")
 	}
+	r = r.WithContext(context.WithValue(r.Context(), displayKey{}, readDisplay(r)))
 	start := time.Now()
 	sw := &statusWriter{ResponseWriter: w, status: 200}
 	s.mux.ServeHTTP(sw, r)
@@ -583,6 +584,10 @@ type page struct {
 	// Public is a page anyone may see (the dashboard); Dash is its data
 	Public bool
 	Dash   *dashData
+	// View is how the viewer wants things shown (render sets it); Display
+	// is the page that changes it
+	View    displayPrefs
+	Display *displayView
 	// NoScriptRefresh, if set, reloads the page after this many seconds
 	// when JavaScript is off (the dashboard's script updates it live)
 	NoScriptRefresh int
@@ -656,9 +661,6 @@ func (s *Server) parseTemplates() error {
 		"updateAvailable": updateAvailable,
 		"updateResult":    updateResult,
 		"packagesResult":  packagesResult,
-		"unixTime": func(t int64) string {
-			return time.Unix(t, 0).Local().Format("Jan 2 15:04")
-		},
 		"connectedNote": func(w platform.WiFiStatus, ssid string) string {
 			if w.Connected() && w.SSID == ssid {
 				return " The hotspot is connected to it now, so it will disconnect."
@@ -683,16 +685,6 @@ func (s *Server) parseTemplates() error {
 				return "▂"
 			}
 		},
-		"clock": func(t time.Time) string {
-			if t.IsZero() {
-				return ""
-			}
-			t = t.Local()
-			if y, m, d := time.Now().Date(); t.Year() == y && t.Month() == m && t.Day() == d {
-				return t.Format("15:04:05")
-			}
-			return t.Format("Jan 2 15:04")
-		},
 		"seconds": func(f *float64) string {
 			if f == nil {
 				return ""
@@ -716,25 +708,6 @@ func (s *Server) parseTemplates() error {
 			return fmt.Sprintf("%d:%02d", int(d.Minutes()), int(d.Seconds())%60)
 		},
 		"coord": func(f float64) string { return strconv.FormatFloat(f, 'f', 5, 64) },
-		"altitude": func(m *float64) string {
-			if m == nil {
-				return ""
-			}
-			return fmt.Sprintf("%.0f m (%.0f ft)", *m, *m*3.28084)
-		},
-		"speed": func(kmh *float64, bearing *int) string {
-			if kmh == nil {
-				return ""
-			}
-			if *kmh == 0 {
-				return "stopped"
-			}
-			s := fmt.Sprintf("%.0f km/h (%.0f mph)", *kmh, *kmh*0.621371)
-			if bearing != nil {
-				s += fmt.Sprintf(" heading %d°", *bearing)
-			}
-			return s
-		},
 		"stationType": func(t int) string {
 			switch t {
 			case 0:
@@ -784,6 +757,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		s.fail(w, r, fmt.Errorf("no template %q", name))
 		return
 	}
+	p.View = displayFrom(r.Context())
 	// A page that refreshes itself names the URL to load: a refresh to its
 	// own URL is only a jump within the page when it was reached with a
 	// fragment (the admin pages redirect to /admin/updates#os), so it

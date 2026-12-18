@@ -110,6 +110,8 @@ type Log struct {
 	max  int
 	now  func() time.Time
 
+	saveMu sync.Mutex // one Save at a time, so an older copy can't land last
+
 	mu       sync.Mutex
 	entries  []*Entry // oldest first
 	messages []*Entry // text messages, oldest first (also in entries while they last)
@@ -207,6 +209,8 @@ func (l *Log) Save() error {
 	if l.path == "" {
 		return nil
 	}
+	l.saveMu.Lock()
+	defer l.saveMu.Unlock()
 	l.mu.Lock()
 	if !l.dirty {
 		l.mu.Unlock()
@@ -276,15 +280,30 @@ func (l *Log) Snapshot() (Status, []Entry) {
 	return st, out
 }
 
-// Messages returns the text messages, newest first.
-func (l *Log) Messages() []Entry {
+// Messages returns the text messages heard since since, newest first.
+func (l *Log) Messages(since time.Time) []Entry {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	out := make([]Entry, 0, len(l.messages))
 	for i := len(l.messages) - 1; i >= 0; i-- {
-		out = append(out, *l.messages[i])
+		if !l.messages[i].Time.Before(since) {
+			out = append(out, *l.messages[i])
+		}
 	}
 	return out
+}
+
+// Clear forgets everything heard (the entries, messages and positions),
+// except transmissions still in progress, and saves the empty log.
+func (l *Log) Clear() error {
+	l.mu.Lock()
+	l.entries = slices.DeleteFunc(l.entries, func(e *Entry) bool { return !e.Active })
+	l.messages = []*Entry{}
+	l.positions = map[string]*StationPosition{}
+	l.dirty = true
+	l.notify()
+	l.mu.Unlock()
+	return l.Save()
 }
 
 // Positions returns the stations' last positions heard since since, newest
