@@ -190,7 +190,8 @@ func isCallsign(call string) bool {
 }
 
 // ago is how long before now t was, briefly ("now", "33 s ago", "5 min
-// ago", "2 h ago", then the date). The page's script keeps it current.
+// ago", "2 h ago", "1 day ago", "16 days ago"). It's shown beside the time,
+// so it never repeats the date. The page's script keeps it current.
 func ago(t, now time.Time) string {
 	d := now.Sub(t)
 	switch {
@@ -202,6 +203,8 @@ func ago(t, now time.Time) string {
 		return strconv.Itoa(int(d.Minutes())) + " min ago"
 	case d < 24*time.Hour:
 		return strconv.Itoa(int(d.Hours())) + " h ago"
+	case d < 48*time.Hour:
+		return "1 day ago"
 	}
-	return t.Local().Format("Jan 2")
+	return strconv.Itoa(int(d.Hours()/24)) + " days ago"
 }

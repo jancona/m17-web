@@ -178,6 +178,8 @@ func TestAgo(t *testing.T) {
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	for d, want := range map[time.Duration]string{
 		2 * time.Second: "now", 33 * time.Second: "33 s ago", 5 * time.Minute: "5 min ago", 3 * time.Hour: "3 h ago",
+		23*time.Hour + 59*time.Minute: "23 h ago", 24 * time.Hour: "1 day ago", 47 * time.Hour: "1 day ago",
+		48 * time.Hour: "2 days ago", 16*24*time.Hour + time.Hour: "16 days ago",
 	} {
 		if got := ago(now.Add(-d), now); got != want {
 			t.Errorf("ago(%v) = %q, want %q", d, got, want)
