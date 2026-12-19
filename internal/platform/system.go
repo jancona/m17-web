@@ -33,8 +33,9 @@ type System interface {
 
 	// OSStatus is the A/B slots and the last automatic update run.
 	OSStatus(ctx context.Context) (OSStatus, error)
-	// StartJob starts a background job: "os-check", "os-install" or
-	// "packages" (update the M17 packages now).
+	// StartJob starts a background job: "check", "os-check",
+	// "os-install", "packages" (update the M17 packages now) or
+	// "hostfile" (download the reflector list now).
 	StartJob(ctx context.Context, name string) error
 	// JobStatus reports the last run of job name (State "" if none).
 	JobStatus(ctx context.Context, name string) (JobStatus, error)

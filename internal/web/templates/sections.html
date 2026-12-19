@@ -433,8 +433,8 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 
 	{{$u := .Panels.Updates}}
 	{{if $u.Busy}}
-	<div class="notice" role="status"><p><strong>{{if eq $u.Busy "check"}}Checking for updates…{{else if eq $u.Busy "os-install"}}Installing the system update…{{else}}Updating the M17 software…{{end}}</strong>
-		{{if eq $u.Busy "os-install"}}This takes a few minutes. The hotspot keeps working meanwhile.{{else if eq $u.Busy "packages"}}It waits for the gateway to be idle, then installs what's new and restarts what changed.{{end}} This page updates by itself.</p>
+	<div class="notice" role="status"><p><strong>{{if eq $u.Busy "check"}}Checking for updates…{{else if eq $u.Busy "os-install"}}Installing the system update…{{else if eq $u.Busy "hostfile"}}Updating the reflector list…{{else}}Updating the M17 software…{{end}}</strong>
+		{{if eq $u.Busy "os-install"}}This takes a few minutes. The hotspot keeps working meanwhile.{{else if eq $u.Busy "packages"}}It waits for the gateway to be idle, then installs what's new and restarts what changed.{{else if eq $u.Busy "hostfile"}}If any reflector changed, it waits up to 5 minutes for the gateway to be idle, then restarts it.{{end}} This page updates by itself.</p>
 		{{with $u.BusyLog}}<pre class="log">{{range .}}{{.}}
 {{end}}</pre>{{end}}</div>
 	{{else}}
@@ -450,6 +450,11 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 	{{with $u.PackagesResult}}
 	<div class="notice {{if $u.PackagesFailed}}warn{{else}}ok{{end}}" role="status"><p><strong>{{if $u.PackagesFailed}}The M17 software update didn't work.{{else}}{{.}}{{end}}</strong></p>
 		{{with $u.PackagesLog}}<details><summary>Details</summary><pre class="log">{{range .}}{{.}}
+{{end}}</pre></details>{{end}}</div>
+	{{end}}
+	{{with $u.HostsResult}}
+	<div class="notice {{if $u.HostsFailed}}warn{{else}}ok{{end}}" role="status"><p><strong>{{.}}</strong></p>
+		{{with $u.HostsLog}}<details><summary>Details</summary><pre class="log">{{range .}}{{.}}
 {{end}}</pre></details>{{end}}</div>
 	{{end}}
 	{{with $u.CheckError}}
@@ -473,6 +478,7 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 	<div class="actions">
 		{{with $os.PreviousVersion}}{{template "panel-form" (dict "P" $p "Action" "rollback" "Label" (printf "Go back to %s" .) "Confirm" (printf "Go back to %s and restart? Settings stay as they are." .))}}{{end}}
 		{{if and $u.PackagesUnknown (not $u.Busy)}}{{template "panel-form" (dict "P" $p "Action" "packages" "Label" "Update packages")}}{{end}}
+		{{if not $u.Busy}}{{template "panel-form" (dict "P" $p "Action" "hostfile" "Label" "Update hostfiles" "Confirm" "Download the reflector list now? If it changed, the gateway restarts once it's idle, and links to your startup reflector again.")}}{{end}}
 		{{if not $u.Busy}}{{template "panel-form" (dict "P" $p "Action" "check" "Label" "Check for updates" "Class" "primary")}}{{end}}
 	</div>
 {{end}}
