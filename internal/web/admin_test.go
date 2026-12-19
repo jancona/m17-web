@@ -66,7 +66,55 @@ func TestAdminAfterSetup(t *testing.T) {
 	// Logged out: the admin pages need a login
 	other := h.newClient()
 	code, loc, _ = h.get(other, "/admin/station")
-	h.expectRedirect(code, loc, "/setup/login")
+	h.expectRedirect(code, loc, "/setup/login?next=station")
+}
+
+// TestHeaderLinks: every page but the dashboard itself links back to it,
+// and the power icon opens the System page, logged in or not.
+func TestHeaderLinks(t *testing.T) {
+	h := newHarness(t)
+	h.runWizard(h.client)
+	const dash, power = `<a href="/">Dashboard</a>`, `href="/admin/system" title="Shut down or restart"`
+	for _, c := range []*http.Client{h.client, h.newClient()} {
+		for _, path := range []string{"/dashboard/", "/dashboard/display", "/dashboard/help", "/dashboard/messages", "/dashboard/map"} {
+			code, _, body := h.get(c, path)
+			if code != 200 || strings.Contains(body, dash) != (path != "/dashboard/") {
+				t.Errorf("%s: %d, Dashboard link wrong", path, code)
+			}
+			if !strings.Contains(body, power) {
+				t.Errorf("%s has no power icon", path)
+			}
+		}
+	}
+	if _, _, body := h.get(h.client, "/admin/station"); !strings.Contains(body, dash) || !strings.Contains(body, power) {
+		t.Error("the admin pages' header lacks the Dashboard link or the power icon")
+	}
+}
+
+// TestLoginNext: logging in opens the admin page that asked for it, even
+// after a wrong password, and nothing but an admin page.
+func TestLoginNext(t *testing.T) {
+	h := newHarness(t)
+	h.runWizard(h.client)
+	c := h.newClient()
+	code, loc, _ := h.get(c, "/admin/system")
+	h.expectRedirect(code, loc, "/setup/login?next=system")
+	code, _, body := h.postFrom(c, loc, "/setup/login", url.Values{"password": {"wrong-password"}, "next": {"system"}})
+	if code != http.StatusUnauthorized || !strings.Contains(body, `name="next" value="system"`) {
+		t.Errorf("wrong password: %d, next page lost", code)
+	}
+	code, loc, _ = h.postFrom(c, loc, "/setup/login", url.Values{"password": {"long-enough"}, "next": {"system"}})
+	h.expectRedirect(code, loc, "/admin/system")
+
+	for _, next := range []string{"//example.com", "https://example.com/", "../setup/password", "nope"} {
+		c := h.newClient()
+		page := "/setup/login?next=" + url.QueryEscape(next)
+		if _, _, body := h.get(c, page); strings.Contains(body, `name="next"`) {
+			t.Errorf("next=%s is kept in the form", next)
+		}
+		code, loc, _ := h.postFrom(c, page, "/setup/login", url.Values{"password": {"long-enough"}, "next": {next}})
+		h.expectRedirect(code, loc, "/admin/")
+	}
 }
 
 // TestAdminSaveAppliesOnlyItsSection: Save applies the section's own keys,
