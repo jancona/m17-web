@@ -142,6 +142,19 @@ func readTrimmed(path string) string {
 	return strings.TrimSpace(string(b))
 }
 
+func (a *Alpine) GatewayCallsign() string {
+	ini, _ := readINI(a.GatewayINI)
+	return realCallsign(ini["General"]["Callsign"])
+}
+
+// realCallsign is cs, or "" if it's a new image's placeholder.
+func realCallsign(cs string) string {
+	if strings.Contains(cs, "PLACEHOLDER") {
+		return ""
+	}
+	return cs
+}
+
 func (a *Alpine) Current(ctx context.Context) (Current, error) {
 	c := Current{
 		Hostname:   readTrimmed(a.HostnameFile),
@@ -157,9 +170,7 @@ func (a *Alpine) Current(ctx context.Context) (Current, error) {
 	if err != nil {
 		return c, fmt.Errorf("reading the gateway configuration: %w", err)
 	}
-	if cs := ini["General"]["Callsign"]; !strings.Contains(cs, "PLACEHOLDER") {
-		c.Callsign = cs
-	}
+	c.Callsign = realCallsign(ini["General"]["Callsign"])
 	c.HATType = strings.ToLower(ini["Modem"]["Type"])
 	if strings.HasPrefix(c.HATType, "cc1200") {
 		c.HATType = "cc1200"

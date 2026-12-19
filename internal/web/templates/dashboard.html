@@ -48,8 +48,9 @@
 {{end}}
 {{end}}
 
-{{/* Network: from the reflector, or the hotspot's own (an echo, a reply) */}}
-{{define "via"}}{{if eq . "rf"}}Radio{{else}}Network{{end}}{{end}}
+{{/* The reflector and module it came through, or Gateway for the gateway's
+	own (an echo, a reply). Network: heard before that was recorded */}}
+{{define "via"}}{{if eq .Source "rf"}}Radio{{else}}{{or .Via.Name "Network"}}{{end}}{{end}}
 
 {{define "call"}}{{if isCall .}}<a href="{{qrz .}}" target="_blank" rel="noopener noreferrer">{{.}}</a>{{else}}{{.}}{{end}}{{end}}
 
@@ -97,7 +98,7 @@
 		</div>
 		<dl>
 			<div><dt>To</dt><dd>{{.Dst}}</dd></div>
-			<div><dt>Via</dt><dd>{{template "via" .Source}}</dd></div>
+			<div><dt>Via</dt><dd>{{template "via" .}}</dd></div>
 			{{if eq .Kind "voice"}}
 			<div><dt>Length</dt><dd>{{if .Active}}<span data-since="{{rfc3339 .Time}}">{{since .Time}}</span>{{else}}{{seconds .Duration}}{{end}}</dd></div>
 			{{else}}
@@ -135,9 +136,9 @@
 			{{range $d.Entries}}
 			<tr{{if .Active}} class="active"{{end}}>
 				<td class="c-when"><span>{{$d.View.When .Time}}</span> <time class="sub" datetime="{{rfc3339 .Time}}" data-ago>{{ago .Time}}</time></td>
-				<td><strong>{{template "call" .Src}}</strong>{{if .Position}} {{template "gnss" .}}{{end}}<span class="sub ph">{{template "via" .Source}}</span></td>
+				<td><strong>{{template "call" .Src}}</strong>{{if .Position}} {{template "gnss" .}}{{end}}<span class="sub ph">{{template "via" .}}</span></td>
 				<td>{{.Dst}}{{if .Text}}<span class="sub ph msg">{{.Text}}</span>{{end}}</td>
-				<td class="c-via"><span class="via">{{if eq .Source "rf"}}RF{{else}}Net{{end}}</span></td>
+				<td class="c-via"><span class="via">{{if eq .Source "rf"}}RF{{else}}{{or .Via.Name "Net"}}{{end}}</span></td>
 				<td>{{if eq .Kind "voice"}}{{if .Active}}<span data-since="{{rfc3339 .Time}}">{{since .Time}}</span>{{else}}{{seconds .Duration}}{{end}}{{else}}{{mode .}}{{end}}{{with .BER}}<span class="sub ph">BER {{pct .}}</span>{{end}}</td>
 				<td class="c-ber">{{pct .BER}}</td>
 				<td class="c-notes">{{if .LateEntry}}<span class="note" title="Heard from partway through: the start was missed">late entry</span> {{end}}{{if .Lost}}<span class="note" title="Ended without an end frame: it faded or was cut off">lost</span> {{end}}{{with canLabel .}}<span class="note" title="Channel Access Number">{{.}}</span> {{end}}{{with .Text}}“{{.}}”{{end}}</td>
@@ -187,9 +188,9 @@
 	{{range .Messages}}
 	<tr>
 		<td>{{$d.View.When .Time}}</td>
-		<td><strong>{{template "call" .Src}}</strong><span class="sub ph">{{template "via" .Source}}</span></td>
+		<td><strong>{{template "call" .Src}}</strong><span class="sub ph">{{template "via" .}}</span></td>
 		<td>{{.Dst}}</td>
-		<td class="c-via"><span class="via">{{if eq .Source "rf"}}RF{{else}}Net{{end}}</span></td>
+		<td class="c-via"><span class="via">{{if eq .Source "rf"}}RF{{else}}{{or .Via.Name "Net"}}{{end}}</span></td>
 		<td class="msg">{{.Text}}</td>
 	</tr>
 	{{end}}
@@ -218,7 +219,7 @@
 		<td>{{coord .Latitude}}, {{coord .Longitude}}</td>
 		<td>{{$d.View.Altitude .Altitude}}</td>
 		<td>{{$d.View.Speed .Speed .Bearing}}</td>
-		<td>{{template "via" .Source}}</td>
+		<td>{{template "via" .}}</td>
 	</tr>
 	{{end}}
 	</tbody>
@@ -247,7 +248,7 @@
 	<dt>Status</dt>
 	<dd>The reflector link, the radio, and the gateway (m17-gateway, the program that connects the radio to the reflector). The radio is <em>receiving</em> while a radio near the hotspot transmits to it, and <em>transmitting</em> while it sends traffic from the reflector, or its own replies such as an echo.</dd>
 	<dt>The list</dt>
-	<dd>Everything heard, newest first. <em>Radio</em> was heard on this hotspot's radio, with its BER (bit error rate; lower is better). <em>Network</em> came from the reflector, or is the hotspot's own reply. The buttons show only radio, network or message traffic. <em>Latest per station</em> keeps one line per station and mode; <em>Hide kerchunks</em> hides voice shorter than 1.5 seconds. This browser remembers your choices. <em>Older</em> pages back through the last 200. Callsigns link to their QRZ page.</dd>
+	<dd>Everything heard, newest first. <em>Radio</em> was heard on this hotspot's radio, with its BER (bit error rate; lower is better). A reflector and module, such as <em>M17-M17 C</em>, is where it came from. <em>Gateway</em> is the hotspot's own transmission, such as an echo or an announcement. The buttons show only radio, network or message traffic. <em>Latest per station</em> keeps one line per station and mode; <em>Hide kerchunks</em> hides voice shorter than 1.5 seconds. This browser remembers your choices. <em>Older</em> pages back through the last 200. Callsigns link to their QRZ page.</dd>
 	<dt>Messages</dt>
 	<dd>Text messages heard, newest first. The hotspot keeps the last 100, and shows those from the last 30 days unless you choose otherwise in <a href="/dashboard/display">Display settings</a>.</dd>
 	<dt>Map</dt>

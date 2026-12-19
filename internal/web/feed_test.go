@@ -97,6 +97,7 @@ func TestDashboardFilters(t *testing.T) {
 		`{"Modem":{"open":true,"description":"CC1200"}}`,
 		`{"M17":{"timestamp":"2026-11-25T10:00:00Z","src_callsign":"N1ADJ","dst_callsign":"ALL","source":"rf","action":"start"}}`,
 		`{"M17":{"timestamp":"2026-11-25T10:00:06Z","source":"rf","action":"end","duration":6,"ber":0.4}}`,
+		`{"link":{"action":"linking","reason":"established","reflector":"M17-M17","module":"T"}}`,
 		`{"M17":{"timestamp":"2026-11-25T10:01:00Z","src_callsign":"DK1MI","dst_callsign":"M17-M17 T","source":"network","action":"start"}}`,
 	} {
 		if err := act.Handle([]byte(m)); err != nil {
@@ -104,11 +105,16 @@ func TestDashboardFilters(t *testing.T) {
 		}
 	}
 	ts := activityServer(t, act)
+	// The gateway's own echo, told by its callsign
+	act.Callsign = func() string { return "N1ADJ H" }
+	if err := act.Handle([]byte(`{"M17Packet":{"timestamp":"2026-11-25T10:00:30Z","source":"network","src_callsign":"N1ADJ    H","dst_callsign":"N1ADJ","protocol":5,"text":"hi"}}`)); err != nil {
+		t.Fatal(err)
+	}
 	// DK1MI is on air: the card says so, with a running length
 	_, body := fetch(t, ts.URL+"/dashboard/")
-	// Network traffic is "Network", the reflector's and the hotspot's own
+	// Network traffic shows the reflector it came through
 	for _, want := range []string{`aria-label="On air now"`, `class="caller live"`, `data-since="2026-11-25T10:01:00Z"`, "radio transmitting",
-		"<dt>Via</dt><dd>Network</dd>", ">Network</a>"} {
+		"<dt>Via</dt><dd>M17-M17 T</dd>", `<span class="via">M17-M17 T</span>`, `<span class="via">Gateway</span>`, ">Network</a>"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("dashboard has no %q", want)
 		}

@@ -38,13 +38,14 @@ const gnssWindow = 30 * time.Second
 
 // Entry is a voice transmission or a packet.
 type Entry struct {
-	Time        time.Time `json:"time"` // when it started
-	Kind        string    `json:"kind"` // voice or packet
-	Source      string    `json:"source"`
-	Src         string    `json:"src"`
-	Dst         string    `json:"dst"`
-	CAN         *int      `json:"can,omitempty"`
-	TrafficType string    `json:"traffic_type,omitempty"`
+	Time   time.Time `json:"time"` // when it started
+	Kind   string    `json:"kind"` // voice or packet
+	Source string    `json:"source"`
+	Via
+	Src         string `json:"src"`
+	Dst         string `json:"dst"`
+	CAN         *int   `json:"can,omitempty"`
+	TrafficType string `json:"traffic_type,omitempty"`
 	// Voice
 	Active    bool     `json:"active,omitempty"`     // still being heard
 	LateEntry bool     `json:"late_entry,omitempty"` // heard from the middle
@@ -59,6 +60,21 @@ type Entry struct {
 	Position *Position `json:"position,omitempty"`
 
 	end time.Time
+}
+
+// Via is where network traffic came from. It's empty for radio, and for
+// entries saved by versions that didn't record it.
+type Via struct {
+	Reflector string `json:"reflector,omitempty"` // with the module: "M17-M17 C"
+	Own       bool   `json:"own,omitempty"`       // the gateway's own transmission
+}
+
+// Name is what to call it, "" if unknown.
+func (v Via) Name() string {
+	if v.Own {
+		return "Gateway"
+	}
+	return v.Reflector
 }
 
 // Position is from an M17GNSS message.
@@ -76,6 +92,7 @@ type StationPosition struct {
 	Callsign string    `json:"callsign"`
 	Time     time.Time `json:"time"`
 	Source   string    `json:"source"` // rf or network
+	Via
 	Position
 }
 
@@ -93,6 +110,9 @@ func (l *Link) Linked() bool {
 	return l != nil && l.Action == "linking" && l.Reason == "established"
 }
 
+// Name is the reflector and module: "M17-M17 C".
+func (l *Link) Name() string { return strings.TrimSpace(l.Reflector + " " + l.Module) }
+
 // Status is what the gateway last said about itself.
 type Status struct {
 	Broker    bool      `json:"broker"`               // connected to the broker
@@ -106,6 +126,11 @@ type Status struct {
 
 // Log is the activity log. Its methods are safe to call from any goroutine.
 type Log struct {
+	// Callsign, if set, returns the gateway's callsign, so the log can tell
+	// its own transmissions from the reflector's: the gateway reports both
+	// as network. Set it before the first message.
+	Callsign func() string
+
 	path string // where it's saved; "" for nowhere
 	max  int
 	now  func() time.Time
@@ -194,7 +219,7 @@ func (l *Log) Load() error {
 		// Saved before positions were kept apart
 		for _, e := range saved.Entries {
 			if e.Position != nil {
-				saved.Positions = append(saved.Positions, &StationPosition{Callsign: e.Src, Time: e.Time, Source: e.Source, Position: *e.Position})
+				saved.Positions = append(saved.Positions, &StationPosition{Callsign: e.Src, Time: e.Time, Source: e.Source, Via: e.Via, Position: *e.Position})
 			}
 		}
 	}
@@ -449,7 +474,7 @@ func (l *Log) Handle(payload []byte) error {
 			var v packetMsg
 			if err = json.Unmarshal(raw, &v); err == nil {
 				p := v.Protocol
-				e := &Entry{Time: l.parseTime(v.Timestamp), Kind: "packet", Source: v.Source,
+				e := &Entry{Time: l.parseTime(v.Timestamp), Kind: "packet", Source: v.Source, Via: l.via(v.Source, v.Src),
 					Src: v.Src, Dst: v.Dst, CAN: v.CAN, Protocol: &p, Text: v.Text, Data: v.Data, BER: v.BER}
 				l.add(e)
 				if e.Text != nil {
@@ -509,7 +534,7 @@ func (l *Log) voice(v m17Msg) {
 		if cur := l.current[v.Source]; cur != nil {
 			cur.Active, cur.Lost, cur.end = false, true, t // never heard its end
 		}
-		e := &Entry{Time: t, Kind: "voice", Source: v.Source, Src: v.Src, Dst: v.Dst, CAN: v.CAN,
+		e := &Entry{Time: t, Kind: "voice", Source: v.Source, Via: l.via(v.Source, v.Src), Src: v.Src, Dst: v.Dst, CAN: v.CAN,
 			TrafficType: v.TrafficType, Active: true, LateEntry: v.Action == "late_entry"}
 		l.current[v.Source] = e
 		l.add(e)
@@ -528,7 +553,7 @@ func (l *Log) voice(v m17Msg) {
 // progress from that station, or its most recent one if that just ended.
 func (l *Log) gnss(v gnssMsg) {
 	t := l.parseTime(v.Timestamp)
-	l.setPosition(&StationPosition{Callsign: v.Src, Time: t, Source: v.Source, Position: v.Position})
+	l.setPosition(&StationPosition{Callsign: v.Src, Time: t, Source: v.Source, Via: l.via(v.Source, v.Src), Position: v.Position})
 	l.dirty = true
 	for i := len(l.entries) - 1; i >= 0; i-- {
 		e := l.entries[i]
@@ -547,6 +572,26 @@ func (l *Log) gnss(v gnssMsg) {
 // sameStation compares callsigns, ignoring padding.
 func sameStation(a, b string) bool {
 	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
+}
+
+// via is where a transmission from src being heard now came from: the
+// reflector linked, or the gateway itself (an echo, a reply, an
+// announcement). Neither, if it's from the radio or we can't tell.
+func (l *Log) via(source, src string) Via {
+	if source != "network" {
+		return Via{}
+	}
+	if l.Callsign != nil {
+		// N1ADJ H is N1ADJ    H on the air
+		words := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+		if own := words(l.Callsign()); own != "" && strings.EqualFold(words(src), own) {
+			return Via{Own: true}
+		}
+	}
+	if !l.status.Link.Linked() {
+		return Via{}
+	}
+	return Via{Reflector: l.status.Link.Name()}
 }
 
 func (l *Log) add(e *Entry) {
