@@ -38,9 +38,11 @@ type Alpine struct {
 	// (the password both used before m17-web replaced rpi-dashboard).
 	PasswordFile string
 	HostFiles    []string // later files override earlier ones
-	ZoneTab      string
-	HostnameFile string
-	TimeZoneFile string
+	// OverrideHostFile is the owner's own list, one of HostFiles
+	OverrideHostFile string
+	ZoneTab          string
+	HostnameFile     string
+	TimeZoneFile     string
 	// ScanCache holds the networks seen before the setup access point
 	// started (the radio can't scan while it is an access point), in the
 	// helper's wifi-scan format.
@@ -65,17 +67,18 @@ type Alpine struct {
 // paths.
 func NewAlpine() *Alpine {
 	return &Alpine{
-		Helper:          []string{"doas", "-n", "/usr/local/libexec/m17os/admin-helper"},
-		GatewayINI:      "/etc/m17-gateway.ini",
-		DashboardConfig: "/var/lib/m17-dashboard/config.php",
-		PasswordFile:    "/var/lib/m17-web/admin-password",
-		HostFiles:       []string{"/var/lib/m17-gateway/M17Hosts.txt", "/var/lib/m17-gateway/OverrideHosts.txt"},
-		ZoneTab:         "/usr/share/zoneinfo/zone1970.tab",
-		HostnameFile:    "/etc/hostname",
-		TimeZoneFile:    "/etc/timezone",
-		ScanCache:       "/run/m17os/wifi-scan",
-		SetupAddress:    "192.168.4.1",
-		FirmwareDir:     "/usr/share/m17-firmware",
+		Helper:           []string{"doas", "-n", "/usr/local/libexec/m17os/admin-helper"},
+		GatewayINI:       "/etc/m17-gateway.ini",
+		DashboardConfig:  "/var/lib/m17-dashboard/config.php",
+		PasswordFile:     "/var/lib/m17-web/admin-password",
+		HostFiles:        []string{"/var/lib/m17-gateway/M17Hosts.txt", "/var/lib/m17-gateway/OverrideHosts.txt"},
+		OverrideHostFile: "/var/lib/m17-gateway/OverrideHosts.txt",
+		ZoneTab:          "/usr/share/zoneinfo/zone1970.tab",
+		HostnameFile:     "/etc/hostname",
+		TimeZoneFile:     "/etc/timezone",
+		ScanCache:        "/run/m17os/wifi-scan",
+		SetupAddress:     "192.168.4.1",
+		FirmwareDir:      "/usr/share/m17-firmware",
 		Probe: func(port string) (hat.Result, error) {
 			return hat.Probe(port, hat.OpenSerial)
 		},

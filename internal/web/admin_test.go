@@ -463,13 +463,72 @@ func TestAdminExpert(t *testing.T) {
 	}
 }
 
+// TestAdminHosts: the owner's own reflectors: bad lines named, the list
+// tidied, saved and offered on the Station page, and restored, but never so
+// that the gateway's reflector is missing.
+func TestAdminHosts(t *testing.T) {
+	h := newHarness(t)
+	h.runWizard(h.client)
+	post := func(action, text string) (int, string, string) {
+		t.Helper()
+		return h.postFrom(h.client, "/admin/expert", "/admin/expert/hosts", url.Values{"action": {action}, "hosts": {text}})
+	}
+	text := func() string {
+		o, _ := h.fake.OverrideHosts(t.Context())
+		return o.Text
+	}
+
+	for action, want := range map[string]string{"check": "Some lines need fixing.", "save": "Not saved: some lines need fixing."} {
+		code, _, body := post(action, "M17-MINE 192.0.2.7\r\n<b> x 1")
+		if code != http.StatusUnprocessableEntity || !strings.Contains(body, want) || !strings.Contains(body, "Line 1: it needs a name") || !strings.Contains(body, "&lt;b&gt; x 1</textarea>") {
+			t.Errorf("%s, bad lines: %d\n%s", action, code, body)
+		}
+	}
+	code, _, body := post("check", "m17-min   192.0.2.7 17000")
+	if code != 200 || !strings.Contains(body, "This list is fine") || !strings.Contains(body, "M17-MIN 192.0.2.7 17000") || text() != "" {
+		t.Errorf("check, good: %d, saved %q", code, text())
+	}
+
+	code, loc, _ := post("save", "# mine\r\nm17-min   192.0.2.7 17000\r\n")
+	h.expectRedirect(code, loc, "/admin/expert#hosts")
+	if text() != "# mine\nM17-MIN 192.0.2.7 17000\n" {
+		t.Errorf("saved %q", text())
+	}
+	if _, _, body := h.get(h.client, "/admin/expert"); !strings.Contains(body, "Saved. The gateway is restarting.") || !strings.Contains(body, "Go back to the previous list") {
+		t.Error("no message or no way back after saving")
+	}
+	if _, _, body := h.get(h.client, "/admin/station"); !strings.Contains(body, "M17-MIN") {
+		t.Error("the Station page doesn't offer the new reflector")
+	}
+
+	// Link to it: now it can't be removed, by saving or by going back
+	code, loc, body = h.postFrom(h.client, "/admin/station", "/admin/station/reflector", url.Values{"reflector": {"M17-MIN"}, "module": {"A"}})
+	if code != http.StatusSeeOther {
+		t.Fatalf("choosing it: %d %s\n%s", code, loc, body)
+	}
+	if code, _, body := post("save", ""); code != http.StatusUnprocessableEntity || !strings.Contains(body, "M17-MIN isn&#39;t in the host files") {
+		t.Errorf("removing the linked reflector: %d", code)
+	}
+	code, _, body = h.postFrom(h.client, "/admin/expert", "/admin/expert/hosts", url.Values{"action": {"restore"}})
+	if code == http.StatusSeeOther || !strings.Contains(body, "Not changed") || text() == "" {
+		t.Errorf("going back without the linked reflector: %d", code)
+	}
+
+	post("save", "M17-MIN 192.0.2.8 17000")
+	code, loc, _ = h.postFrom(h.client, "/admin/expert", "/admin/expert/hosts", url.Values{"action": {"restore"}})
+	h.expectRedirect(code, loc, "/admin/expert#hosts")
+	if text() != "# mine\nM17-MIN 192.0.2.7 17000\n" {
+		t.Errorf("restored %q", text())
+	}
+}
+
 // TestAdminOldSystem: on an image whose admin helper predates the panels,
 // they say so instead of failing.
 func TestAdminOldSystem(t *testing.T) {
 	h := newHarness(t)
 	h.runWizard(h.client)
 	h.fake.SetUnsupported(true)
-	for _, p := range []string{"/admin/network", "/admin/security", "/admin/updates", "/admin/logs?log=system"} {
+	for _, p := range []string{"/admin/network", "/admin/expert", "/admin/security", "/admin/updates", "/admin/logs?log=system"} {
 		code, _, body := h.get(h.client, p)
 		if code != 200 || !strings.Contains(body, "This system version can") {
 			t.Errorf("%s on an old system: %d", p, code)
