@@ -2,6 +2,7 @@
 <p>Enter the hotspot's admin password.</p>
 <form method="post" action="/setup/login">
 	<input type="hidden" name="csrf" value="{{.CSRF}}">
+	{{with .Next}}<input type="hidden" name="next" value="{{.}}">{{end}}
 	<label for="password">Admin password</label>
 	<input id="password" name="password" type="password" autocomplete="current-password" required autofocus
 		{{with index .Errors "password"}}aria-invalid="true" aria-describedby="password-err"{{end}}>

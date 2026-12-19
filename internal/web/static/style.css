@@ -89,9 +89,9 @@ body {
 .brand span { color: var(--muted); }
 .toplinks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; white-space: nowrap; }
 .logout { margin: 0; }
-.toplinks a.gear { display: inline-flex; color: var(--muted); }
-.toplinks a.gear:hover { color: var(--accent); }
-/* On a phone the page says what it is; keep the header on one line */
+.toplinks a.icon { display: inline-flex; color: var(--muted); }
+.toplinks a.icon:hover { color: var(--accent); }
+/* On a phone the page says what it is; keep the dashboard's header on one line */
 @media (max-width: 480px) { .toplinks { column-gap: 12px; } .brand span { display: none; } .logo { height: 22px; } }
 
 .progress { max-width: 640px; margin: 12px auto 0; padding: 0 16px; }

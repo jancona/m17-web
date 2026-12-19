@@ -192,10 +192,33 @@ func (s *Server) access(w http.ResponseWriter, r *http.Request, sess *auth.Sessi
 		return true
 	}
 	if !sess.LoggedIn {
-		http.Redirect(w, r, "/setup/login", http.StatusFound)
+		to := "/setup/login"
+		if id, ok := strings.CutPrefix(r.URL.Path, "/admin/"); ok && r.Method == http.MethodGet && loginNext(id) != "" {
+			to += "?next=" + id
+		}
+		http.Redirect(w, r, to, http.StatusFound)
 		return false
 	}
 	return true
+}
+
+// loginNext returns id if it's an admin page, to open after logging in, or
+// "". Nothing else is accepted, so a link can't send someone who logs in
+// to another site.
+func loginNext(id string) string {
+	if _, ok := findAdminPage(id); !ok {
+		return ""
+	}
+	return id
+}
+
+// afterLogin is where logging in leads: the admin page that asked for it
+// (next), or home.
+func (s *Server) afterLogin(ctx context.Context, next string) string {
+	if next = loginNext(next); next != "" && s.setupDone(ctx) {
+		return "/admin/" + next
+	}
+	return s.home(ctx)
 }
 
 // checkCSRF rejects a POST without the session's token.
@@ -219,10 +242,10 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if sess.LoggedIn {
-		http.Redirect(w, r, s.home(r.Context()), http.StatusFound)
+		http.Redirect(w, r, s.afterLogin(r.Context(), r.URL.Query().Get("next")), http.StatusFound)
 		return
 	}
-	s.render(w, r, http.StatusOK, "login", &page{Title: "Log in", CSRF: sess.CSRF})
+	s.render(w, r, http.StatusOK, "login", &page{Title: "Log in", CSRF: sess.CSRF, Next: loginNext(r.URL.Query().Get("next"))})
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -237,12 +260,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	if !ok {
 		s.sessions.Failed()
-		p := &page{Title: "Log in", CSRF: sess.CSRF, Errors: map[string]string{"password": "That isn't the admin password."}}
+		p := &page{Title: "Log in", CSRF: sess.CSRF, Next: loginNext(r.PostFormValue("next")), Errors: map[string]string{"password": "That isn't the admin password."}}
 		s.render(w, r, http.StatusUnauthorized, "login", p)
 		return
 	}
 	s.sessions.LogIn(w, sess)
-	http.Redirect(w, r, s.home(r.Context()), http.StatusSeeOther)
+	http.Redirect(w, r, s.afterLogin(r.Context(), r.PostFormValue("next")), http.StatusSeeOther)
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
@@ -604,6 +627,8 @@ type page struct {
 	RefreshURL string
 	// Refresh, if set, reloads the page after this many seconds
 	Refresh int
+	// Next is the admin page to open after logging in, if any
+	Next string
 
 	Status  *activity.Status
 	Entries []activity.Entry
