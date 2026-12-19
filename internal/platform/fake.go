@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -209,7 +210,14 @@ func (f *Fake) FlashStatus(ctx context.Context) (FlashStatus, error) {
 func (f *Fake) Reflectors(ctx context.Context) ([]Reflector, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]Reflector(nil), f.reflectors...), nil
+	own := hostEntries(f.sys.hosts)
+	out := slices.Clone(own)
+	for _, r := range f.reflectors {
+		if !slices.ContainsFunc(own, func(o Reflector) bool { return o.Name == r.Name }) {
+			out = append(out, r)
+		}
+	}
+	return out, nil
 }
 
 func (f *Fake) TimeZones(ctx context.Context) ([]string, error) {

@@ -28,9 +28,12 @@ type panelData struct {
 	// the last check of it (nil if none)
 	Expert      platform.GatewayConfig
 	ExpertCheck *platform.ConfigCheck
-	LogNames    []string
-	LogName     string
-	LogLines    []string
+	// Hosts and HostsCheck: the same for the owner's own reflector list
+	Hosts      platform.OverrideHosts
+	HostsCheck *platform.ConfigCheck
+	LogNames   []string
+	LogName    string
+	LogLines   []string
 	// History is how much the dashboard has kept (nil without a broker)
 	History *historyView
 	// Unsupported lists the panels the system is too old for
@@ -101,6 +104,9 @@ func (s *Server) loadPanel(ctx context.Context, p *page, id string, q url.Values
 	case "gatewayini":
 		p.Panels.Expert, err = s.plat.GatewayConfig(ctx)
 		return err
+	case "hosts":
+		p.Panels.Hosts, err = s.plat.OverrideHosts(ctx)
+		return note(err)
 	case "firmware":
 		if p.Firmware, err = s.adminFirmware(ctx, p.Draft); err != nil {
 			return err
@@ -313,6 +319,52 @@ func (s *Server) submitPanel(w http.ResponseWriter, r *http.Request, sess *auth.
 		saved("The previous settings file is back. "+s.gatewayRestarts(), &platform.Result{})
 		return probs, true
 
+	case "hosts/check", "hosts/save":
+		text := strings.ReplaceAll(f.Get("hosts"), "\r\n", "\n")
+		tidy, errs := platform.TidyHosts(text)
+		if len(errs) > 0 {
+			msg := "Not saved: some lines need fixing."
+			if f.Get("action") == "check" {
+				msg = "Some lines need fixing."
+			}
+			s.hostsPage(w, r, sess, text, &platform.ConfigCheck{Errors: errs}, msg)
+			return probs, true
+		}
+		run := s.plat.SaveOverrideHosts
+		if f.Get("action") == "check" {
+			run = s.plat.CheckOverrideHosts
+		}
+		c, err := run(ctx, tidy)
+		switch {
+		case errors.Is(err, platform.ErrUnsupported):
+			return fail(id, err)
+		case err != nil:
+			s.hostsPage(w, r, sess, text, nil, "That didn't work: "+err.Error())
+		case !c.OK() && f.Get("action") == "save":
+			s.hostsPage(w, r, sess, text, &c, "Not saved: the gateway wouldn't start with this list.")
+		case !c.OK():
+			s.hostsPage(w, r, sess, text, &c, "The gateway wouldn't start with this list.")
+		case f.Get("action") == "check":
+			s.hostsPage(w, r, sess, tidy, &c, "This list is fine. Not saved yet.")
+		default:
+			s.log.Info("own reflector list saved")
+			saved("Saved. "+s.gatewayRestarts(), &platform.Result{Warnings: c.Warnings})
+		}
+		return probs, true
+
+	case "hosts/restore":
+		c, err := s.plat.RestoreOverrideHosts(ctx)
+		if err != nil {
+			return fail(id, err)
+		}
+		if !c.OK() {
+			probs.Errors[id] = "Not changed: the gateway wouldn't start with the previous list: " + strings.Join(c.Errors, "; ")
+			return probs, false
+		}
+		s.log.Info("own reflector list restored")
+		saved("The previous list is back. "+s.gatewayRestarts(), &platform.Result{})
+		return probs, true
+
 	case "sysinfo/shutdown":
 		if err := s.plat.Shutdown(ctx); err != nil {
 			return fail(id, err)
@@ -331,6 +383,17 @@ func (s *Server) submitPanel(w http.ResponseWriter, r *http.Request, sess *auth.
 // expertPage shows the Expert page with text being edited, its check (nil
 // if none) and msg, keeping what was typed.
 func (s *Server) expertPage(w http.ResponseWriter, r *http.Request, sess *auth.Session, text string, c *platform.ConfigCheck, msg string) {
+	s.editedPage(w, r, sess, "gatewayini", c, msg, func(p *panelData) { p.Expert.Text, p.ExpertCheck = text, c })
+}
+
+// hostsPage does the same for the owner's own reflector list.
+func (s *Server) hostsPage(w http.ResponseWriter, r *http.Request, sess *auth.Session, text string, c *platform.ConfigCheck, msg string) {
+	s.editedPage(w, r, sess, "hosts", c, msg, func(p *panelData) { p.Hosts.Text, p.HostsCheck = text, c })
+}
+
+// editedPage shows the Expert page with msg in section, after set has put
+// in what's being edited.
+func (s *Server) editedPage(w http.ResponseWriter, r *http.Request, sess *auth.Session, section string, c *platform.ConfigCheck, msg string, set func(*panelData)) {
 	ctx := r.Context()
 	ap, _ := findAdminPage("expert")
 	d, err := s.currentDraft(ctx)
@@ -343,7 +406,7 @@ func (s *Server) expertPage(w http.ResponseWriter, r *http.Request, sess *auth.S
 		s.fail(w, r, err)
 		return
 	}
-	p.Panels.Expert.Text, p.Panels.ExpertCheck = text, c
+	set(&p.Panels)
 	var res *platform.Result
 	status := http.StatusOK
 	if c != nil && c.OK() {
@@ -351,7 +414,7 @@ func (s *Server) expertPage(w http.ResponseWriter, r *http.Request, sess *auth.S
 	} else {
 		status = http.StatusUnprocessableEntity
 	}
-	p.Notice = &notice{Section: "gatewayini", Message: msg, Result: res}
+	p.Notice = &notice{Section: section, Message: msg, Result: res}
 	s.render(w, r, status, "admin", p)
 }
 

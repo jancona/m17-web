@@ -63,6 +63,17 @@ type System interface {
 	// restarts the gateway.
 	RestoreGatewayConfig(ctx context.Context) error
 
+	// OverrideHosts is the owner's own reflector list, as text.
+	OverrideHosts(ctx context.Context) (OverrideHosts, error)
+	// CheckOverrideHosts checks a list (from TidyHosts) with the gateway
+	// and its current settings.
+	CheckOverrideHosts(ctx context.Context, text string) (ConfigCheck, error)
+	// SaveOverrideHosts checks a list and, without errors, saves it
+	// (keeping the current one as the previous) and restarts the gateway.
+	SaveOverrideHosts(ctx context.Context, text string) (ConfigCheck, error)
+	// RestoreOverrideHosts does the same with the previous list.
+	RestoreOverrideHosts(ctx context.Context) (ConfigCheck, error)
+
 	// Reboot restarts the hotspot, a few seconds after the call returns.
 	Reboot(ctx context.Context) error
 	// Shutdown powers it off, a few seconds after the call returns.

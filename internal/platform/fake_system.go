@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -24,6 +25,10 @@ type fakeSystem struct {
 	GatewayActions []string
 	// gatewayINI and gatewayPrev: the settings file and the previous one
 	gatewayINI, gatewayPrev string
+	// hosts and hostsPrev: the override host file and the previous one
+	// (hostsKept: there is one)
+	hosts, hostsPrev string
+	hostsKept        bool
 	// Reboots and Shutdowns count the calls, for tests.
 	Reboots, Shutdowns int
 	// restartPending: a HAT change waits for Reboot
@@ -332,6 +337,69 @@ func (f *Fake) RestoreGatewayConfig(ctx context.Context) error {
 	}
 	f.sys.gatewayINI, f.sys.gatewayPrev = f.sys.gatewayPrev, f.sys.gatewayINI
 	return nil
+}
+
+func (f *Fake) OverrideHosts(ctx context.Context) (OverrideHosts, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.unsupported(); err != nil {
+		return OverrideHosts{}, err
+	}
+	return OverrideHosts{Text: f.sys.hosts, HasPrevious: f.sys.hostsKept}, nil
+}
+
+// hostEntries are the reflectors in text, a list from TidyHosts.
+func hostEntries(text string) []Reflector {
+	var rs []Reflector
+	for _, l := range strings.Split(text, "\n") {
+		if w := strings.Fields(l); len(w) == 3 && w[0] != "#" {
+			port, _ := strconv.Atoi(w[2])
+			rs = append(rs, Reflector{Name: w[0], Server: w[1], Port: port})
+		}
+	}
+	return rs
+}
+
+// checkHosts stands in for the gateway: the reflector it links to must be
+// in text or the downloaded list.
+func (f *Fake) checkHosts(text string) ConfigCheck {
+	name := f.current.Reflector
+	for _, r := range append(hostEntries(text), f.reflectors...) {
+		if name == "" || r.Name == name {
+			return ConfigCheck{}
+		}
+	}
+	return ConfigCheck{Errors: []string{"reflector " + name + " isn't in the host files, so the gateway won't start"}}
+}
+
+func (f *Fake) CheckOverrideHosts(ctx context.Context, text string) (ConfigCheck, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.checkHosts(text), f.unsupported()
+}
+
+func (f *Fake) SaveOverrideHosts(ctx context.Context, text string) (ConfigCheck, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.unsupported(); err != nil {
+		return ConfigCheck{}, err
+	}
+	c := f.checkHosts(text)
+	if c.OK() {
+		f.sys.hosts, f.sys.hostsPrev, f.sys.hostsKept = text, f.sys.hosts, true
+		f.sys.gatewayStart = time.Now()
+	}
+	return c, nil
+}
+
+func (f *Fake) RestoreOverrideHosts(ctx context.Context) (ConfigCheck, error) {
+	f.mu.Lock()
+	prev, kept := f.sys.hostsPrev, f.sys.hostsKept
+	f.mu.Unlock()
+	if !kept {
+		return ConfigCheck{}, errors.New("no previous file")
+	}
+	return f.SaveOverrideHosts(ctx, prev)
 }
 
 func (f *Fake) Reboot(ctx context.Context) error {

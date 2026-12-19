@@ -33,6 +33,7 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 {{- else if eq .ID "sysinfo"}}{{template "p-sysinfo" .}}
 {{- else if eq .ID "gateway"}}{{template "p-gateway" .}}
 {{- else if eq .ID "gatewayini"}}{{template "p-gatewayini" .}}
+{{- else if eq .ID "hosts"}}{{template "p-hosts" .}}
 {{- else if eq .ID "logs"}}{{template "p-logs" .}}
 {{- else if eq .ID "firmware"}}{{template "p-firmware" .}}
 {{- else if eq .ID "backup"}}{{template "p-backup" .}}
@@ -561,6 +562,30 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 	</form>
 	{{if $e.HasPrevious}}
 	<div class="actions">{{template "panel-form" (dict "P" $p "Action" "restore" "Label" "Go back to the previous file" "Confirm" "Put the previous settings file back and restart the gateway? These settings become the previous file, so you can switch back.")}}</div>
+	{{end}}
+{{end}}
+
+{{define "p-hosts"}}
+	{{$p := .}}{{$h := .Panels.Hosts}}
+	{{with index .Errors "hosts"}}<p class="error">{{.}}</p>{{end}}
+	{{with .Panels.HostsCheck}}{{if .Errors}}
+	<div class="notice warn" role="alert">
+		<p><strong>What to fix:</strong></p>
+		<ul>{{range .Errors}}<li>{{.}}</li>{{end}}</ul>
+	</div>
+	{{end}}{{end}}
+	<form method="post" action="/admin/{{.AdminPage.ID}}/{{.ID}}#{{.ID}}">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<label for="hosts-text" class="visually-hidden">Your own reflectors</label>
+		<textarea id="hosts-text" name="hosts" class="code" rows="8" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-describedby="hosts-hint">{{$h.Text}}</textarea>
+		<p class="hint" id="hosts-hint">One to a line: name, address and port, such as <code>M17-XYZ 192.0.2.10 17000</code>. The address can be IPv4, IPv6 or a host name. Lines starting with <code>#</code> are notes. Once saved, choose the reflector on the <a href="/admin/station">Station</a> page. Updates to the downloaded list don't change these.</p>
+		<div class="actions">
+			<button type="submit" name="action" value="check" class="secondary">Check</button>
+			<button type="submit" name="action" value="save" class="primary" data-confirm="Save this list and restart the gateway? Any QSO in progress is cut off.">Save and restart the gateway</button>
+		</div>
+	</form>
+	{{if $h.HasPrevious}}
+	<div class="actions">{{template "panel-form" (dict "P" $p "Action" "restore" "Label" "Go back to the previous list" "Confirm" "Put the previous list back and restart the gateway? This list becomes the previous one, so you can switch back.")}}</div>
 	{{end}}
 {{end}}
 
