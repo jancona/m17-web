@@ -42,6 +42,10 @@ type fakeSystem struct {
 	// NoCheckJob makes the "check" job unknown, as on an image whose
 	// helper checks the OS only
 	NoCheckJob bool
+	// NoHostfileJob does the same for "hostfile"
+	NoHostfileJob bool
+	// hostsFresh: the reflector list was updated since the start
+	hostsFresh bool
 }
 
 func newFakeSystem() fakeSystem {
@@ -187,6 +191,18 @@ func (f *Fake) StartJob(ctx context.Context, name string) error {
 		f.sys.os.SlotB, f.sys.os.ActiveSlot, f.sys.os.PreviousSlot, f.sys.os.Pending = "2026.11.25.1", "B", "A", true
 	case "packages":
 		f.sys.jobs[name] = JobStatus{State: "ok", Exit: 0, Started: now, Log: []string{"updated packages: m17-gateway 0.9.10-r0, m17-gateway-openrc 0.9.10-r0", "Restarted m17-gateway"}}
+	case "hostfile":
+		if f.sys.NoHostfileJob {
+			return ErrUnsupported
+		}
+		// New reflectors the first time, then nothing new
+		log := []string{"The reflector list is up to date: 250 reflectors", "HOSTFILE=unchanged"}
+		if !f.sys.hostsFresh {
+			log = []string{"The reflector list was updated: 250 reflectors", "HOSTFILE=updated", "Restarted the gateway to use it", "GATEWAY=restarted"}
+			f.sys.gatewayStart = time.Now()
+			f.sys.hostsFresh = true
+		}
+		f.sys.jobs[name] = JobStatus{State: "ok", Exit: 0, Started: now, Log: log}
 	case "check":
 		if f.sys.NoCheckJob {
 			return ErrUnsupported
@@ -469,4 +485,11 @@ func (f *Fake) SetNoCheckJob(b bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sys.NoCheckJob = b
+}
+
+// SetNoHostfileJob makes the "hostfile" job unknown (an older image).
+func (f *Fake) SetNoHostfileJob(b bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sys.NoHostfileJob = b
 }

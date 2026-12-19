@@ -688,6 +688,48 @@ func TestAdminUpdates(t *testing.T) {
 	}
 }
 
+// TestAdminUpdateHostfiles: the button downloads the reflector list and
+// says how it went; it needs a login and the form's token.
+func TestAdminUpdateHostfiles(t *testing.T) {
+	h := newHarness(t)
+	h.runWizard(h.client)
+	page := func() string { _, _, b := h.get(h.client, "/admin/updates"); return b }
+	if b := page(); !strings.Contains(b, ">Update hostfiles<") || !strings.Contains(b, "If it changed, the gateway restarts") {
+		t.Fatalf("no button, or it doesn't ask first:\n%s", b)
+	}
+	started := func() bool { j, _ := h.fake.JobStatus(t.Context(), "hostfile"); return j.State != "" }
+	form := url.Values{"action": {"hostfile"}}
+	h.postRaw(h.client, "/admin/updates/os", url.Values{"action": {"hostfile"}, "csrf": {"wrong"}})
+	if started() {
+		t.Error("started without the form's token")
+	}
+	h.postRaw(h.newClient(), "/admin/updates/os", url.Values{"action": {"hostfile"}, "csrf": {csrfRE.FindStringSubmatch(page())[1]}})
+	if started() {
+		t.Error("started without a login")
+	}
+	for _, want := range []string{"The reflector list is updated. The gateway restarted", "already up to date"} {
+		code, loc, _ := h.postFrom(h.client, "/admin/updates", "/admin/updates/os", form)
+		h.expectRedirect(code, loc, "/admin/updates#os")
+		if b := page(); !strings.Contains(b, want) {
+			t.Errorf("no %q:\n%s", want, b)
+		}
+	}
+	h.fake.SetJob("hostfile", platform.JobStatus{State: "failed", Started: time.Now().Unix(), Log: []string{"HOSTFILE=failed", "ERROR=curl: (6) Could not resolve host"}})
+	if b := page(); !strings.Contains(b, "wasn&#39;t updated") || !strings.Contains(b, "Could not resolve host") {
+		t.Errorf("a failure isn't shown:\n%s", b)
+	}
+	h.fake.SetJob("hostfile", platform.JobStatus{State: "running", Started: time.Now().Unix()})
+	if b := page(); !strings.Contains(b, "Updating the reflector list") || !strings.Contains(b, `content="3;url=/admin/updates"`) || strings.Contains(b, ">Update hostfiles<") {
+		t.Errorf("while running:\n%s", b)
+	}
+	h.fake.SetJob("hostfile", platform.JobStatus{})
+	h.fake.SetNoHostfileJob(true)
+	code, _, body := h.postFrom(h.client, "/admin/updates", "/admin/updates/os", form)
+	if code != http.StatusUnprocessableEntity || !strings.Contains(body, "This system version can") && !strings.Contains(body, "this system version can") {
+		t.Errorf("older image: %d\n%s", code, body)
+	}
+}
+
 // TestAdminUpdatesOlderHelper: on an image whose helper checks the OS only,
 // Check for updates falls back to that, and Update packages stays offered.
 func TestAdminUpdatesOlderHelper(t *testing.T) {

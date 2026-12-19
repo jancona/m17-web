@@ -186,7 +186,7 @@ dl.summary dd a { font-size: 14px; margin-left: 6px; }
 	dl.summary dd { margin-bottom: 8px; }
 }
 
-.actions { display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 24px; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 24px; }
 .actions .back { margin-right: auto; }
 button, a.button {
 	font: inherit; font-weight: 600;

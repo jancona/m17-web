@@ -80,13 +80,13 @@ func (s *Server) loadPanel(ctx context.Context, p *page, id string, q url.Values
 		if err := note(err); err != nil || p.Panels.Unsupported[id] {
 			return err
 		}
-		var jobs [4]platform.JobStatus
-		for i, name := range []string{"check", "os-check", "os-install", "packages"} {
+		var jobs [5]platform.JobStatus
+		for i, name := range []string{"check", "os-check", "os-install", "packages", "hostfile"} {
 			if jobs[i], err = s.plat.JobStatus(ctx, name); err != nil {
 				return err
 			}
 		}
-		p.Panels.Updates = buildUpdatesView(jobs[0], jobs[1], jobs[2], jobs[3])
+		p.Panels.Updates = buildUpdatesView(jobs[0], jobs[1], jobs[2], jobs[3], jobs[4])
 		if p.Panels.Updates.Busy != "" {
 			p.Refresh = 3
 		}
@@ -236,8 +236,8 @@ func (s *Server) submitPanel(w http.ResponseWriter, r *http.Request, sess *auth.
 		saved("Key removed.", nil)
 		return probs, true
 
-	case "os/check", "os/install", "os/packages":
-		job := map[string]string{"check": "check", "install": "os-install", "packages": "packages"}[f.Get("action")]
+	case "os/check", "os/install", "os/packages", "os/hostfile":
+		job := map[string]string{"check": "check", "install": "os-install", "packages": "packages", "hostfile": "hostfile"}[f.Get("action")]
 		err := s.plat.StartJob(ctx, job)
 		if job == "check" && errors.Is(err, platform.ErrUnsupported) {
 			// An image whose helper checks the OS only

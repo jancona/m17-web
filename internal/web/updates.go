@@ -8,11 +8,11 @@ import (
 
 // updatesView is what the Updates card shows, worked out from the update
 // jobs: "check" (OS and packages; m17os-autoupdate --check), "os-check"
-// (OS only: images whose admin helper has no "check" job), "os-install"
-// and "packages".
+// (OS only: images whose admin helper has no "check" job), "os-install",
+// "packages" and "hostfile" (the downloaded reflector list).
 type updatesView struct {
 	// Busy is the job running ("" if none) and its log
-	Busy    string // "check", "os-install" or "packages"
+	Busy    string // "check", "os-install", "packages" or "hostfile"
 	BusyLog []string
 
 	// From the latest check, unless something installed since makes it
@@ -32,6 +32,12 @@ type updatesView struct {
 	PackagesResult string // packagesResult's summary ("" if none)
 	PackagesFailed bool
 	PackagesLog    []string
+
+	// HostsResult is how the last Update hostfiles went ("" if none, or
+	// something newer has run since), from hostsResult
+	HostsResult string
+	HostsFailed bool
+	HostsLog    []string
 }
 
 // UpToDate reports whether the check found nothing to install.
@@ -40,12 +46,12 @@ func (v updatesView) UpToDate() bool {
 }
 
 // buildUpdatesView works out the card from the jobs' statuses.
-func buildUpdatesView(check, osCheck, install, packages platform.JobStatus) updatesView {
+func buildUpdatesView(check, osCheck, install, packages, hosts platform.JobStatus) updatesView {
 	var v updatesView
 	for _, j := range []struct {
 		name string
 		s    platform.JobStatus
-	}{{"check", check}, {"check", osCheck}, {"os-install", install}, {"packages", packages}} {
+	}{{"check", check}, {"check", osCheck}, {"os-install", install}, {"packages", packages}, {"hostfile", hosts}} {
 		if j.s.Running() {
 			v.Busy, v.BusyLog = j.name, j.s.Log
 			return v
@@ -98,5 +104,46 @@ func buildUpdatesView(check, osCheck, install, packages platform.JobStatus) upda
 		v.PackagesFailed = packages.State == "failed"
 		v.PackagesLog = packages.Log
 	}
+
+	// The reflector list has nothing to do with the check, so its result
+	// shows only until something else is run
+	if hosts.State != "" && hosts.Started >= max(check.Started, osCheck.Started, install.Started, packages.Started) {
+		v.HostsResult, v.HostsFailed = hostsResult(hosts)
+		v.HostsLog = hosts.Log
+	}
 	return v
+}
+
+// hostsResult sums up an Update hostfiles from its output (m17os-hostfile
+// --web), and whether something went wrong.
+func hostsResult(j platform.JobStatus) (result string, failed bool) {
+	kv := map[string]string{}
+	for _, l := range j.Log {
+		if k, v, ok := strings.Cut(l, "="); ok {
+			kv[k] = v
+		}
+	}
+	switch {
+	case j.State == "failed" || kv["HOSTFILE"] == "failed":
+		return "The reflector list wasn't updated, so the hotspot keeps the one it has. Is the hotspot online?", true
+	case kv["HOSTFILE"] == "unchanged":
+		result = "The reflector list is already up to date."
+	case kv["HOSTFILE"] == "updated":
+		result = "The reflector list is updated."
+	default:
+		return "The reflector list update didn't say how it went.", true
+	}
+	switch kv["GATEWAY"] {
+	case "restarted":
+		result += " The gateway restarted to use it."
+	case "busy":
+		result += " The gateway stayed busy, so it wasn't restarted: it uses the new list after its next restart, tonight if it's idle then."
+	case "stopped":
+		result += " The gateway isn't running; it uses the new list when it starts."
+	case "reboot":
+		result += " The gateway uses the new list after you restart the hotspot."
+	case "failed":
+		return result + " But the gateway didn't restart: see the System page.", true
+	}
+	return result, false
 }
