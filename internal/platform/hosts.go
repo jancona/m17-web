@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // OverrideHosts is the owner's own reflector list, OverrideHosts.txt. Its
@@ -92,6 +93,30 @@ func validHost(s string) bool {
 		}
 	}
 	return true
+}
+
+// HostList is the downloaded reflector list, M17Hosts.txt.
+type HostList struct {
+	// Updated is when it was last downloaded, also if nothing in it had
+	// changed (zero if there's no list)
+	Updated    time.Time
+	Reflectors int
+}
+
+// HostList reads it directly: anyone may.
+func (a *Alpine) HostList(ctx context.Context) (HostList, error) {
+	fi, err := os.Stat(a.HostListFile)
+	if os.IsNotExist(err) {
+		return HostList{}, nil
+	}
+	if err != nil {
+		return HostList{}, err
+	}
+	rs, err := readHostFile(a.HostListFile)
+	if err != nil {
+		return HostList{}, err
+	}
+	return HostList{Updated: fi.ModTime(), Reflectors: len(rs)}, nil
 }
 
 func (a *Alpine) OverrideHosts(ctx context.Context) (OverrideHosts, error) {

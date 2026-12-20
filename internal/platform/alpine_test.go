@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -78,6 +79,7 @@ esac
 	a.DashboardConfig = filepath.Join(dir, "config.php")
 	a.PasswordFile = filepath.Join(dir, "admin-password")
 	a.HostFiles = []string{filepath.Join(dir, "M17Hosts.txt"), filepath.Join(dir, "OverrideHosts.txt")}
+	a.HostListFile = filepath.Join(dir, "M17Hosts.txt")
 	a.ZoneTab = filepath.Join(dir, "zone1970.tab")
 	a.HostnameFile = filepath.Join(dir, "hostname")
 	a.TimeZoneFile = filepath.Join(dir, "timezone")
@@ -350,5 +352,21 @@ func TestAlpineFirmware(t *testing.T) {
 	imgs, err := a.FirmwareImages(ctx)
 	if err != nil || len(imgs) != 1 || imgs[0].Ident != "CC1200-HAT 420-450 MHz / FW v2.3 by Wojciech SP5WWP" {
 		t.Errorf("FirmwareImages = %+v, %v", imgs, err)
+	}
+}
+
+// TestHostList: the downloaded list's age and size, without the owner's own.
+func TestHostList(t *testing.T) {
+	a, dir := newTestAlpine(t)
+	os.Remove(a.HostListFile)
+	if l, err := a.HostList(t.Context()); err != nil || !l.Updated.IsZero() || l.Reflectors != 0 {
+		t.Errorf("no list: %+v, %v", l, err)
+	}
+	os.WriteFile(a.HostListFile, []byte("# notes\n\nM17-M17 192.0.2.1 17000\nM17-XYZ 2001:db8::1 17000\nnonsense\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "OverrideHosts.txt"), []byte("M17-OWN 192.0.2.2 17000\n"), 0o644)
+	at := time.Unix(1797000000, 0)
+	os.Chtimes(a.HostListFile, at, at)
+	if l, err := a.HostList(t.Context()); err != nil || !l.Updated.Equal(at) || l.Reflectors != 2 {
+		t.Errorf("list: %+v, %v", l, err)
 	}
 }
