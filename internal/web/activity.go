@@ -7,8 +7,12 @@ import (
 	"github.com/jancona/m17-web/internal/activity"
 )
 
-// SetActivity turns on the activity page and API, showing log.
-func (s *Server) SetActivity(log *activity.Log) { s.activity = log }
+// SetActivity turns on the activity page and API, showing log. Call it
+// before the log gets messages.
+func (s *Server) SetActivity(log *activity.Log) {
+	log.Callsign = s.plat.GatewayCallsign
+	s.activity = log
+}
 
 // activityJSON is the same, for the dashboard and other pages:
 //

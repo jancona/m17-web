@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -367,4 +368,61 @@ func TestClear(t *testing.T) {
 	if _, es := l2.Snapshot(); len(es) != 1 || len(l2.Messages(time.Time{})) != 0 || len(l2.Positions(time.Time{})) != 0 {
 		t.Errorf("saved: %d entries, %d messages, %d positions", len(es), len(l2.Messages(time.Time{})), len(l2.Positions(time.Time{})))
 	}
+}
+
+// TestReflector: what came through which reflector is kept, across a change
+// of reflector and a restart, and not claimed for the radio or the gateway's
+// own transmissions.
+func TestReflector(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "log.json")
+	l := New(path, 0)
+	l.Callsign = func() string { return "N1ADJ H" }
+	msg := func(s string) {
+		t.Helper()
+		if err := l.Handle([]byte(s)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := func(action, reason, name string) {
+		msg(`{"link":{"action":"` + action + `","reason":"` + reason + `","reflector":"` + name + `","module":"C"}}`)
+	}
+	sms := func(source, src string) {
+		msg(`{"M17Packet":{"timestamp":"2026-12-19T01:00:00Z","source":"` + source + `","src_callsign":"` + src + `","dst_callsign":"ALL","protocol":5,"text":"` + src + `"}}`)
+	}
+	link("linking", "startup", "M17-M17")
+	sms("network", "EARLY")
+	link("linking", "established", "M17-M17")
+	msg(`{"M17":{"timestamp":"2026-12-19T01:00:00Z","source":"network","src_callsign":"DK1MI","dst_callsign":"ALL","action":"start"}}`)
+	msg(`{"M17GNSS":{"timestamp":"2026-12-19T01:00:01Z","source":"network","src_callsign":"DK1MI","latitude":1,"longitude":2}}`)
+	sms("rf", "N1ADJ")
+	sms("network", "N1ADJ    H")
+	sms("network", "N1ADJ")
+	link("unlinked", "user", "M17-M17")
+	link("linking", "established", "M17-USA")
+	sms("network", "AA5RL")
+
+	want := []string{"AA5RL:M17-USA C", "N1ADJ:M17-M17 C", "N1ADJ    H:Gateway", "N1ADJ:", "DK1MI:M17-M17 C", "EARLY:"}
+	check := func(l *Log) {
+		t.Helper()
+		var got []string
+		_, es := l.Snapshot()
+		for _, e := range es {
+			got = append(got, e.Src+":"+e.Via.Name())
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("entries %q, want %q", got, want)
+		}
+		if p := l.positions["DK1MI"]; p == nil || p.Reflector != "M17-M17 C" {
+			t.Errorf("position %+v", p)
+		}
+	}
+	check(l)
+	if err := l.Save(); err != nil {
+		t.Fatal(err)
+	}
+	l = New(path, 0)
+	if err := l.Load(); err != nil {
+		t.Fatal(err)
+	}
+	check(l)
 }

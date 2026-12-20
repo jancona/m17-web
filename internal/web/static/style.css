@@ -352,7 +352,7 @@ a.gnss { display: inline-flex; vertical-align: -2px; color: var(--muted); }
 a.gnss:hover { color: var(--accent); }
 .caller .big a.gnss svg { width: 22px; height: 22px; }
 .note { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
-.via { font-size: 12px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+.via { font-size: 12px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
 .dash-msgs .msgline { padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .dash-msgs .msgline:first-of-type { border-top: 0; }
 .msgtext { white-space: pre-wrap; word-break: break-word; }

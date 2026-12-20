@@ -80,10 +80,7 @@ func (l *Link) Describe() string {
 	if l == nil {
 		return "unknown"
 	}
-	where := l.Reflector
-	if l.Module != "" {
-		where += " " + l.Module
-	}
+	where := l.Name()
 	switch l.Action {
 	case "linking":
 		if l.Reason == "established" {

@@ -108,6 +108,12 @@ func NewFake() *Fake {
 	return f
 }
 
+func (f *Fake) GatewayCallsign() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.current.Callsign
+}
+
 func (f *Fake) Current(ctx context.Context) (Current, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

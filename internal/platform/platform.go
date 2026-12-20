@@ -20,6 +20,9 @@ type Platform interface {
 	// Current returns the hotspot's settings as they are now, to fill in
 	// the wizard's forms.
 	Current(ctx context.Context) (Current, error)
+	// GatewayCallsign is the callsign the gateway transmits with, as in its
+	// settings; "" if not set. Unlike Current, it's quick.
+	GatewayCallsign() string
 
 	// ScanWiFi lists the WiFi networks in range. While the setup access
 	// point is up the radio can't scan, so this may return the list saved
