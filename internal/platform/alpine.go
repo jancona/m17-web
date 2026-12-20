@@ -38,7 +38,9 @@ type Alpine struct {
 	// (the password both used before m17-web replaced rpi-dashboard).
 	PasswordFile string
 	HostFiles    []string // later files override earlier ones
-	// OverrideHostFile is the owner's own list, one of HostFiles
+	// HostListFile is the downloaded list, and OverrideHostFile the
+	// owner's own; both are in HostFiles
+	HostListFile     string
 	OverrideHostFile string
 	ZoneTab          string
 	HostnameFile     string
@@ -72,6 +74,7 @@ func NewAlpine() *Alpine {
 		DashboardConfig:  "/var/lib/m17-dashboard/config.php",
 		PasswordFile:     "/var/lib/m17-web/admin-password",
 		HostFiles:        []string{"/var/lib/m17-gateway/M17Hosts.txt", "/var/lib/m17-gateway/OverrideHosts.txt"},
+		HostListFile:     "/var/lib/m17-gateway/M17Hosts.txt",
 		OverrideHostFile: "/var/lib/m17-gateway/OverrideHosts.txt",
 		ZoneTab:          "/usr/share/zoneinfo/zone1970.tab",
 		HostnameFile:     "/etc/hostname",
@@ -381,28 +384,14 @@ func (a *Alpine) Reflectors(ctx context.Context) ([]Reflector, error) {
 	byName := map[string]Reflector{}
 	read := 0
 	for _, path := range a.HostFiles {
-		f, err := os.Open(path)
+		rs, err := readHostFile(path)
 		if err != nil {
 			continue
 		}
 		read++
-		sc := bufio.NewScanner(f)
-		for sc.Scan() {
-			line := strings.TrimSpace(sc.Text())
-			if line == "" || line[0] == '#' {
-				continue
-			}
-			fields := strings.Fields(line)
-			if len(fields) < 3 {
-				continue
-			}
-			port, err := strconv.Atoi(fields[2])
-			if err != nil {
-				continue
-			}
-			byName[fields[0]] = Reflector{Name: fields[0], Server: fields[1], Port: port}
+		for _, r := range rs {
+			byName[r.Name] = r
 		}
-		f.Close()
 	}
 	if read == 0 {
 		return nil, errors.New("no reflector host file could be read")
@@ -410,6 +399,34 @@ func (a *Alpine) Reflectors(ctx context.Context) ([]Reflector, error) {
 	out := make([]Reflector, 0, len(byName))
 	for _, r := range byName {
 		out = append(out, r)
+	}
+	return out, nil
+}
+
+// readHostFile returns the reflectors in a host file, skipping lines that
+// aren't one.
+func readHostFile(path string) ([]Reflector, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var out []Reflector
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || line[0] == '#' {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) < 3 {
+			continue
+		}
+		port, err := strconv.Atoi(fields[2])
+		if err != nil {
+			continue
+		}
+		out = append(out, Reflector{Name: fields[0], Server: fields[1], Port: port})
 	}
 	return out, nil
 }

@@ -21,9 +21,11 @@ type panelData struct {
 	WiFi    platform.WiFiStatus
 	Keys    []platform.SSHKey
 	OS      platform.OSStatus
-	Updates updatesView // the Updates card
-	Sys     platform.SystemInfo
-	Gateway platform.GatewayState
+	Updates updatesView // the Software card
+	// Hostfiles is the card for the downloaded reflector list
+	Hostfiles hostfilesView
+	Sys       platform.SystemInfo
+	Gateway   platform.GatewayState
 	// Expert: the gateway's settings file (or the text being edited), and
 	// the last check of it (nil if none)
 	Expert      platform.GatewayConfig
@@ -80,14 +82,27 @@ func (s *Server) loadPanel(ctx context.Context, p *page, id string, q url.Values
 		if err := note(err); err != nil || p.Panels.Unsupported[id] {
 			return err
 		}
-		var jobs [5]platform.JobStatus
-		for i, name := range []string{"check", "os-check", "os-install", "packages", "hostfile"} {
+		var jobs [4]platform.JobStatus
+		for i, name := range []string{"check", "os-check", "os-install", "packages"} {
 			if jobs[i], err = s.plat.JobStatus(ctx, name); err != nil {
 				return err
 			}
 		}
-		p.Panels.Updates = buildUpdatesView(jobs[0], jobs[1], jobs[2], jobs[3], jobs[4])
+		p.Panels.Updates = buildUpdatesView(jobs[0], jobs[1], jobs[2], jobs[3])
 		if p.Panels.Updates.Busy != "" {
+			p.Refresh = 3
+		}
+	case "hostfiles":
+		list, err := s.plat.HostList(ctx)
+		if err != nil {
+			return err
+		}
+		job, err := s.plat.JobStatus(ctx, "hostfile")
+		if err := note(err); err != nil || p.Panels.Unsupported[id] {
+			return err
+		}
+		p.Panels.Hostfiles = buildHostfilesView(list, job, time.Now())
+		if p.Panels.Hostfiles.Busy {
 			p.Refresh = 3
 		}
 	case "sysinfo":
@@ -236,8 +251,8 @@ func (s *Server) submitPanel(w http.ResponseWriter, r *http.Request, sess *auth.
 		saved("Key removed.", nil)
 		return probs, true
 
-	case "os/check", "os/install", "os/packages", "os/hostfile":
-		job := map[string]string{"check": "check", "install": "os-install", "packages": "packages", "hostfile": "hostfile"}[f.Get("action")]
+	case "os/check", "os/install", "os/packages":
+		job := map[string]string{"check": "check", "install": "os-install", "packages": "packages"}[f.Get("action")]
 		err := s.plat.StartJob(ctx, job)
 		if job == "check" && errors.Is(err, platform.ErrUnsupported) {
 			// An image whose helper checks the OS only
@@ -249,6 +264,14 @@ func (s *Server) submitPanel(w http.ResponseWriter, r *http.Request, sess *auth.
 		}
 		s.log.Info("job started", "job", job)
 		http.Redirect(w, r, "/admin/updates#os", http.StatusSeeOther)
+		return probs, true
+
+	case "hostfiles/update":
+		if err := s.plat.StartJob(ctx, "hostfile"); err != nil {
+			return fail("hostfiles", err)
+		}
+		s.log.Info("job started", "job", "hostfile")
+		http.Redirect(w, r, "/admin/updates#hostfiles", http.StatusSeeOther)
 		return probs, true
 
 	case "os/rollback":

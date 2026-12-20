@@ -64,6 +64,9 @@ type System interface {
 	// restarts the gateway.
 	RestoreGatewayConfig(ctx context.Context) error
 
+	// HostList is when the downloaded reflector list was last updated, and
+	// how many reflectors it has. StartJob "hostfile" updates it.
+	HostList(ctx context.Context) (HostList, error)
 	// OverrideHosts is the owner's own reflector list, as text.
 	OverrideHosts(ctx context.Context) (OverrideHosts, error)
 	// CheckOverrideHosts checks a list (from TidyHosts) with the gateway

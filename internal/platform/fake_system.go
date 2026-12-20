@@ -46,6 +46,7 @@ type fakeSystem struct {
 	NoHostfileJob bool
 	// hostsFresh: the reflector list was updated since the start
 	hostsFresh bool
+	hostList   HostList
 }
 
 func newFakeSystem() fakeSystem {
@@ -58,6 +59,7 @@ func newFakeSystem() fakeSystem {
 			LastUpdate: map[string]string{"TIME": "2026-11-24 03:02:40 EST", "RESULT": "installed", "OS_INSTALLED": "2026.11.23.1"},
 		},
 		jobs:         map[string]JobStatus{},
+		hostList:     HostList{Updated: time.Now().Add(-20 * time.Hour), Reflectors: 248},
 		started:      time.Now(),
 		gatewayStart: time.Now().Add(-time.Hour),
 	}
@@ -202,6 +204,7 @@ func (f *Fake) StartJob(ctx context.Context, name string) error {
 			f.sys.gatewayStart = time.Now()
 			f.sys.hostsFresh = true
 		}
+		f.sys.hostList = HostList{Updated: time.Now(), Reflectors: 250}
 		f.sys.jobs[name] = JobStatus{State: "ok", Exit: 0, Started: now, Log: log}
 	case "check":
 		if f.sys.NoCheckJob {
@@ -355,6 +358,12 @@ func (f *Fake) RestoreGatewayConfig(ctx context.Context) error {
 	return nil
 }
 
+func (f *Fake) HostList(ctx context.Context) (HostList, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.sys.hostList, nil
+}
+
 func (f *Fake) OverrideHosts(ctx context.Context) (OverrideHosts, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -485,6 +494,13 @@ func (f *Fake) SetNoCheckJob(b bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sys.NoCheckJob = b
+}
+
+// SetHostList sets what HostList returns.
+func (f *Fake) SetHostList(l HostList) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sys.hostList = l
 }
 
 // SetNoHostfileJob makes the "hostfile" job unknown (an older image).

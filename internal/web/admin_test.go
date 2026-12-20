@@ -694,23 +694,25 @@ func TestAdminUpdateHostfiles(t *testing.T) {
 	h := newHarness(t)
 	h.runWizard(h.client)
 	page := func() string { _, _, b := h.get(h.client, "/admin/updates"); return b }
-	if b := page(); !strings.Contains(b, ">Update hostfiles<") || !strings.Contains(b, "If it changed, the gateway restarts") {
+	if b := page(); !strings.Contains(b, ">Update now<") || !strings.Contains(b, "If it changed, the gateway restarts") {
 		t.Fatalf("no button, or it doesn't ask first:\n%s", b)
+	} else if !strings.Contains(b, "20 h ago") || !strings.Contains(b, "<dd>248</dd>") {
+		t.Errorf("when the list was updated, or its size, isn't shown:\n%s", b)
 	}
 	started := func() bool { j, _ := h.fake.JobStatus(t.Context(), "hostfile"); return j.State != "" }
-	form := url.Values{"action": {"hostfile"}}
-	h.postRaw(h.client, "/admin/updates/os", url.Values{"action": {"hostfile"}, "csrf": {"wrong"}})
+	form := url.Values{"action": {"update"}}
+	h.postRaw(h.client, "/admin/updates/hostfiles", url.Values{"action": {"update"}, "csrf": {"wrong"}})
 	if started() {
 		t.Error("started without the form's token")
 	}
-	h.postRaw(h.newClient(), "/admin/updates/os", url.Values{"action": {"hostfile"}, "csrf": {csrfRE.FindStringSubmatch(page())[1]}})
+	h.postRaw(h.newClient(), "/admin/updates/hostfiles", url.Values{"action": {"update"}, "csrf": {csrfRE.FindStringSubmatch(page())[1]}})
 	if started() {
 		t.Error("started without a login")
 	}
 	for _, want := range []string{"The reflector list is updated. The gateway restarted", "already up to date"} {
-		code, loc, _ := h.postFrom(h.client, "/admin/updates", "/admin/updates/os", form)
-		h.expectRedirect(code, loc, "/admin/updates#os")
-		if b := page(); !strings.Contains(b, want) {
+		code, loc, _ := h.postFrom(h.client, "/admin/updates", "/admin/updates/hostfiles", form)
+		h.expectRedirect(code, loc, "/admin/updates#hostfiles")
+		if b := page(); !strings.Contains(b, want) || !strings.Contains(b, "<dd>250</dd>") || strings.Contains(b, "20 h ago") {
 			t.Errorf("no %q:\n%s", want, b)
 		}
 	}
@@ -719,14 +721,19 @@ func TestAdminUpdateHostfiles(t *testing.T) {
 		t.Errorf("a failure isn't shown:\n%s", b)
 	}
 	h.fake.SetJob("hostfile", platform.JobStatus{State: "running", Started: time.Now().Unix()})
-	if b := page(); !strings.Contains(b, "Updating the reflector list") || !strings.Contains(b, `content="3;url=/admin/updates"`) || strings.Contains(b, ">Update hostfiles<") {
+	if b := page(); !strings.Contains(b, "Updating the reflector list") || !strings.Contains(b, `content="3;url=/admin/updates"`) || strings.Contains(b, ">Update now<") {
 		t.Errorf("while running:\n%s", b)
 	}
 	h.fake.SetJob("hostfile", platform.JobStatus{})
 	h.fake.SetNoHostfileJob(true)
-	code, _, body := h.postFrom(h.client, "/admin/updates", "/admin/updates/os", form)
+	code, _, body := h.postFrom(h.client, "/admin/updates", "/admin/updates/hostfiles", form)
 	if code != http.StatusUnprocessableEntity || !strings.Contains(body, "This system version can") && !strings.Contains(body, "this system version can") {
 		t.Errorf("older image: %d\n%s", code, body)
+	}
+	// No list yet
+	h.fake.SetHostList(platform.HostList{})
+	if b := page(); !strings.Contains(b, "<dd>never</dd>") || strings.Contains(b, "<dt>Reflectors</dt>") {
+		t.Errorf("without a list:\n%s", b)
 	}
 }
 

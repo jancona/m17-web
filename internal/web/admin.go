@@ -58,8 +58,9 @@ var adminPages = []adminPage{
 		{ID: "hostname", Title: "Hotspot name"},
 	}},
 	{ID: "updates", Title: "Updates", Group: "Administration", Sections: []adminSection{
-		{ID: "os", Title: "Software", Panel: true, Help: "The system (installed into a second copy, then a restart) and the M17 software: m17-gateway, these pages and the HAT firmware files. Update hostfiles downloads the list of reflectors, which also happens every night."},
+		{ID: "os", Title: "Software", Panel: true, Help: "The system (installed into a second copy, then a restart) and the M17 software: m17-gateway, these pages and the HAT firmware files."},
 		{ID: "updates", Title: "Automatic updates"},
+		{ID: "hostfiles", Title: "Hostfiles", Panel: true, Help: "The list of M17 reflectors and their addresses. The hotspot also downloads it every night, whatever you chose for automatic updates."},
 	}},
 	{ID: "security", Title: "Security", Group: "Administration", Sections: []adminSection{
 		{ID: "adminpw", Title: "Admin password", Button: "Change password"},

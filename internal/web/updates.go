@@ -2,17 +2,18 @@ package web
 
 import (
 	"strings"
+	"time"
 
 	"github.com/jancona/m17-web/internal/platform"
 )
 
-// updatesView is what the Updates card shows, worked out from the update
+// updatesView is what the Software card shows, worked out from the update
 // jobs: "check" (OS and packages; m17os-autoupdate --check), "os-check"
-// (OS only: images whose admin helper has no "check" job), "os-install",
-// "packages" and "hostfile" (the downloaded reflector list).
+// (OS only: images whose admin helper has no "check" job), "os-install"
+// and "packages".
 type updatesView struct {
 	// Busy is the job running ("" if none) and its log
-	Busy    string // "check", "os-install", "packages" or "hostfile"
+	Busy    string // "check", "os-install" or "packages"
 	BusyLog []string
 
 	// From the latest check, unless something installed since makes it
@@ -32,12 +33,6 @@ type updatesView struct {
 	PackagesResult string // packagesResult's summary ("" if none)
 	PackagesFailed bool
 	PackagesLog    []string
-
-	// HostsResult is how the last Update hostfiles went ("" if none, or
-	// something newer has run since), from hostsResult
-	HostsResult string
-	HostsFailed bool
-	HostsLog    []string
 }
 
 // UpToDate reports whether the check found nothing to install.
@@ -46,12 +41,12 @@ func (v updatesView) UpToDate() bool {
 }
 
 // buildUpdatesView works out the card from the jobs' statuses.
-func buildUpdatesView(check, osCheck, install, packages, hosts platform.JobStatus) updatesView {
+func buildUpdatesView(check, osCheck, install, packages platform.JobStatus) updatesView {
 	var v updatesView
 	for _, j := range []struct {
 		name string
 		s    platform.JobStatus
-	}{{"check", check}, {"check", osCheck}, {"os-install", install}, {"packages", packages}, {"hostfile", hosts}} {
+	}{{"check", check}, {"check", osCheck}, {"os-install", install}, {"packages", packages}} {
 		if j.s.Running() {
 			v.Busy, v.BusyLog = j.name, j.s.Log
 			return v
@@ -104,17 +99,39 @@ func buildUpdatesView(check, osCheck, install, packages, hosts platform.JobStatu
 		v.PackagesFailed = packages.State == "failed"
 		v.PackagesLog = packages.Log
 	}
+	return v
+}
 
-	// The reflector list has nothing to do with the check, so its result
-	// shows only until something else is run
-	if hosts.State != "" && hosts.Started >= max(check.Started, osCheck.Started, install.Started, packages.Started) {
-		v.HostsResult, v.HostsFailed = hostsResult(hosts)
-		v.HostsLog = hosts.Log
+// hostfilesView is what the Hostfiles card shows.
+type hostfilesView struct {
+	platform.HostList
+	Busy bool // it's being updated now
+	// Result is how the last Update now went ("" if none lately), from
+	// hostsResult
+	Result string
+	Failed bool
+	Log    []string // of the job, running or done
+}
+
+// hostsResultShown is how long the result of Update now stays on the card.
+// The nightly update doesn't change it, so it would soon be out of date.
+const hostsResultShown = time.Hour
+
+// buildHostfilesView works out the card from the list and the "hostfile"
+// job's status.
+func buildHostfilesView(list platform.HostList, job platform.JobStatus, now time.Time) hostfilesView {
+	v := hostfilesView{HostList: list}
+	switch {
+	case job.Running():
+		v.Busy, v.Log = true, job.Log
+	case job.State != "" && now.Sub(time.Unix(job.Started, 0)) < hostsResultShown:
+		v.Result, v.Failed = hostsResult(job)
+		v.Log = job.Log
 	}
 	return v
 }
 
-// hostsResult sums up an Update hostfiles from its output (m17os-hostfile
+// hostsResult sums up an update of the list from its output (m17os-hostfile
 // --web), and whether something went wrong.
 func hostsResult(j platform.JobStatus) (result string, failed bool) {
 	kv := map[string]string{}

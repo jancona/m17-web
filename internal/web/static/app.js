@@ -54,6 +54,26 @@
 		else document.addEventListener("DOMContentLoaded", fn);
 	}
 
+	// A page that reloads itself while a job runs (a meta refresh to its own
+	// address) stays where it was scrolled to, so a card further down, and
+	// its result, stay in view
+	var refresh = document.querySelector('meta[http-equiv="refresh"][content*="url=' + location.pathname + '"]');
+	if (refresh) {
+		window.addEventListener("pagehide", function () {
+			if (root.classList.contains("busy")) return; // a link or a form
+			try {
+				sessionStorage.setItem("scroll", JSON.stringify({ path: location.pathname, y: window.scrollY, at: Date.now() }));
+			} catch (e) { /* no storage: it goes to the top */ }
+		});
+	}
+	onReady(function () {
+		try {
+			var kept = JSON.parse(sessionStorage.getItem("scroll"));
+			sessionStorage.removeItem("scroll");
+			if (kept && kept.path === location.pathname && !location.hash && Date.now() - kept.at < 10000) window.scrollTo(0, kept.y);
+		} catch (e) { /* as above */ }
+	});
+
 	onReady(function () {
 		// Network: hide the WiFi fields when Ethernet is chosen
 		var wifi = document.querySelector(".wifi-only");
