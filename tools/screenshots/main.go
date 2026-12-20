@@ -285,7 +285,7 @@ func capture(ctx context.Context, base, out string) error {
 	do(chromedp.EmulateViewport(1200, 860, chromedp.EmulateScale(2)), chromedp.Navigate(base+"/dashboard/"),
 		chromedp.Sleep(3*time.Second)) // the map's tiles
 	shot("dashboard")
-	do(chromedp.EmulateViewport(1000, 736, chromedp.EmulateScale(2)), chromedp.Navigate(base+"/admin/updates"))
+	do(chromedp.EmulateViewport(1000, 1190, chromedp.EmulateScale(2)), chromedp.Navigate(base+"/admin/updates"))
 	shot("updates")
 	return err
 }
