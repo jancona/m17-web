@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -46,9 +47,20 @@ func fetch(t *testing.T, url string) (int, string) {
 	return resp.StatusCode, string(b)
 }
 
+var msgDate = regexp.MustCompile(`"timestamp":"\d{4}-\d\d-\d\dT`)
+
 // The activity page and API need no login, and show the gateway's session
 func TestActivity(t *testing.T) {
 	act := activity.New("", 0)
+	// The messages page and the map leave out what's over 30 days old, so
+	// the recorded session is played as if it were yesterday's
+	yesterday := []byte(`"timestamp":"` + time.Now().UTC().AddDate(0, 0, -1).Format("2006-01-02") + "T")
+	handle := func(msg []byte) {
+		t.Helper()
+		if err := act.Handle(msgDate.ReplaceAllLiteral(msg, yesterday)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	f, err := os.Open("../activity/testdata/session.jsonl")
 	if err != nil {
 		t.Fatal(err)
@@ -60,9 +72,7 @@ func TestActivity(t *testing.T) {
 		if strings.Contains(sc.Text(), "stopping") {
 			break
 		}
-		if err := act.Handle(sc.Bytes()); err != nil {
-			t.Fatal(err)
-		}
+		handle(sc.Bytes())
 	}
 	ts := activityServer(t, act)
 
@@ -93,9 +103,7 @@ func TestActivity(t *testing.T) {
 		t.Errorf("live part: %d\n%s", code, live)
 	}
 	// The messages page: text messages only, escaped
-	if err := act.Handle([]byte(`{"M17Packet":{"timestamp":"2026-11-20T01:10:00Z","source":"network","src_callsign":"AA5RL","dst_callsign":"N1ADJ","protocol":5,"text":"<b>73</b>"}}`)); err != nil {
-		t.Fatal(err)
-	}
+	handle([]byte(`{"M17Packet":{"timestamp":"2026-11-20T01:10:00Z","source":"network","src_callsign":"AA5RL","dst_callsign":"N1ADJ","protocol":5,"text":"<b>73</b>"}}`))
 	code, msgs := fetch(t, ts.URL+"/dashboard/messages")
 	if code != 200 {
 		t.Fatalf("GET /dashboard/messages: %d", code)
@@ -112,8 +120,7 @@ func TestActivity(t *testing.T) {
 	if code, live := fetch(t, ts.URL+"/dashboard/messages/live"); code != 200 || !strings.Contains(live, "&lt;b&gt;73") || strings.Contains(live, "<html") {
 		t.Errorf("messages live part: %d\n%s", code, live)
 	}
-	// The map: a recent position (the session's own is dated, so the map
-	// stops showing it 30 days after)
+	// The map: a position newer than the session's own
 	recent := time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)
 	if err := act.Handle([]byte(`{"M17GNSS":{"timestamp":"` + recent + `","source":"network","src_callsign":"W1AW","latitude":41.71463,"longitude":-72.72708,"altitude":30,"speed":62,"bearing":35,"station_type":1}}`)); err != nil {
 		t.Fatal(err)
