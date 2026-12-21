@@ -35,6 +35,7 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 {{- else if eq .ID "gateway"}}{{template "p-gateway" .}}
 {{- else if eq .ID "gatewayini"}}{{template "p-gatewayini" .}}
 {{- else if eq .ID "hosts"}}{{template "p-hosts" .}}
+{{- else if eq .ID "screen"}}{{template "p-screen" .}}
 {{- else if eq .ID "logs"}}{{template "p-logs" .}}
 {{- else if eq .ID "firmware"}}{{template "p-firmware" .}}
 {{- else if eq .ID "backup"}}{{template "p-backup" .}}
@@ -609,6 +610,25 @@ sections, so .Errors and .Warnings can be shared by a page with several.
 	{{if $h.HasPrevious}}
 	<div class="actions">{{template "panel-form" (dict "P" $p "Action" "restore" "Label" "Go back to the previous list" "Confirm" "Put the previous list back and restart the gateway? This list becomes the previous one, so you can switch back.")}}</div>
 	{{end}}
+{{end}}
+
+{{define "p-screen"}}
+	{{$s := .Panels.Screen}}
+	{{with index .Errors "screen"}}<p class="error">{{.}}</p>{{end}}
+	<form method="post" action="/admin/{{.AdminPage.ID}}/{{.ID}}#{{.ID}}">
+		<input type="hidden" name="csrf" value="{{.CSRF}}">
+		<label for="screen-kind">Screen</label>
+		<select id="screen-kind" name="screen" aria-describedby="screen-hint">
+			<option value="none"{{if eq $s.Kind "none"}} selected{{end}}>None</option>
+			<option value="sh1106"{{if eq $s.Kind "sh1106"}} selected{{end}}>OLED, 1.3" (SH1106)</option>
+			<option value="ssd1306"{{if eq $s.Kind "ssd1306"}} selected{{end}}>OLED, 0.96" (SSD1306), not tested yet</option>
+			{{if eq $s.Kind "other"}}<option value="other" selected>{{$s.Name}}, as in its settings file</option>{{end}}
+		</select>
+		<p class="hint" id="screen-hint">Not sure which? Go by the size, or try both: the wrong one does no harm.</p>
+		<label class="choice"><input type="checkbox" name="rotate" value="1"{{if $s.Rotate}} checked{{end}}>
+			Turn the picture upside down</label>
+		<div class="actions"><button type="submit" name="action" value="save">Save</button></div>
+	</form>
 {{end}}
 
 {{define "p-logs"}}

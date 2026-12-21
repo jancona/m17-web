@@ -29,6 +29,8 @@ type fakeSystem struct {
 	// (hostsKept: there is one)
 	hosts, hostsPrev string
 	hostsKept        bool
+	// screen is the status screen's settings
+	screen StatusScreen
 	// Reboots and Shutdowns count the calls, for tests.
 	Reboots, Shutdowns int
 	// restartPending: a HAT change waits for Reboot
@@ -61,6 +63,7 @@ func newFakeSystem() fakeSystem {
 		jobs:         map[string]JobStatus{},
 		hostList:     HostList{Updated: time.Now().Add(-20 * time.Hour), Reflectors: 248},
 		started:      time.Now(),
+		screen:       StatusScreen{Kind: ScreenNone},
 		gatewayStart: time.Now().Add(-time.Hour),
 	}
 }

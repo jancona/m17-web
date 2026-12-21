@@ -33,6 +33,7 @@ type panelData struct {
 	// Hosts and HostsCheck: the same for the owner's own reflector list
 	Hosts      platform.OverrideHosts
 	HostsCheck *platform.ConfigCheck
+	Screen     platform.StatusScreen
 	LogNames   []string
 	LogName    string
 	LogLines   []string
@@ -121,6 +122,9 @@ func (s *Server) loadPanel(ctx context.Context, p *page, id string, q url.Values
 		return err
 	case "hosts":
 		p.Panels.Hosts, err = s.plat.OverrideHosts(ctx)
+		return note(err)
+	case "screen":
+		p.Panels.Screen, err = s.plat.StatusScreen(ctx)
 		return note(err)
 	case "firmware":
 		if p.Firmware, err = s.adminFirmware(ctx, p.Draft); err != nil {
@@ -386,6 +390,27 @@ func (s *Server) submitPanel(w http.ResponseWriter, r *http.Request, sess *auth.
 		}
 		s.log.Info("own reflector list restored")
 		saved("The previous list is back. "+s.gatewayRestarts(), &platform.Result{})
+		return probs, true
+
+	case "screen/save":
+		sc := platform.StatusScreen{Kind: f.Get("screen"), Rotate: f.Get("rotate") != ""}
+		msg := "Saved. The screen is starting. If it stays blank or looks wrong, try the other kind."
+		switch sc.Kind {
+		case platform.ScreenSH1106, platform.ScreenSSD1306:
+		case platform.ScreenNone:
+			msg = "Saved. The screen is off."
+		case platform.ScreenOther:
+			saved("Nothing changed: the screen is still as set in its settings file.", &platform.Result{})
+			return probs, true
+		default:
+			probs.Errors[id] = "Choose a screen."
+			return probs, false
+		}
+		if err := s.plat.SetStatusScreen(ctx, sc); err != nil {
+			return fail(id, err)
+		}
+		s.log.Info("status screen saved", "screen", sc.Kind)
+		saved(msg, &platform.Result{})
 		return probs, true
 
 	case "sysinfo/shutdown":
