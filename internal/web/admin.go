@@ -47,6 +47,9 @@ var adminPages = []adminPage{
 	{ID: "firmware", Title: "Firmware", Group: "Setup", Sections: []adminSection{
 		{ID: "firmware", Title: "HAT firmware", Panel: true},
 	}},
+	{ID: "screen", Title: "Status screen", Group: "Setup", Sections: []adminSection{
+		{ID: "screen", Title: "OLED screen", Panel: true, Help: "A small OLED screen on the hotspot, like the ones on many MMDVM HATs. It shows the hotspot's address, who is talking, and when it's safe to turn the power off."},
+	}},
 	{ID: "expert", Title: "Expert", Group: "Setup", Sections: []adminSection{
 		{ID: "gatewayini", Title: "Gateway settings file", Panel: true, Help: "Every m17-gateway setting, as text. The other pages change some of these too. A file the gateway wouldn't start with isn't saved."},
 		{ID: "hosts", Title: "Your own reflectors", Panel: true, Help: "Reflectors that aren't in the downloaded list, such as a private one, or a different address for one that is."},

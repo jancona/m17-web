@@ -78,6 +78,12 @@ type System interface {
 	// RestoreOverrideHosts does the same with the previous list.
 	RestoreOverrideHosts(ctx context.Context) (ConfigCheck, error)
 
+	// StatusScreen is the small screen's settings.
+	StatusScreen(ctx context.Context) (StatusScreen, error)
+	// SetStatusScreen saves them (not a ScreenOther) and turns the screen
+	// on or off. The gateway isn't restarted.
+	SetStatusScreen(ctx context.Context, s StatusScreen) error
+
 	// Reboot restarts the hotspot, a few seconds after the call returns.
 	Reboot(ctx context.Context) error
 	// Shutdown powers it off, a few seconds after the call returns.

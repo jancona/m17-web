@@ -70,6 +70,7 @@ const (
 var Items = []Item{
 	{Key: "gateway", Path: GatewayINI, Owner: "m17-gateway", Group: "m17-gateway-control", Mode: 0o664, DirMode: 0o775},
 	{Key: "overridehosts", Path: "/var/lib/m17-gateway/OverrideHosts.txt", Owner: "m17-gateway", Group: "m17-gateway-control", Mode: 0o664, DirMode: 0o775},
+	{Key: "screen", Path: "/etc/mmdvm-display/MMDVM-Display.ini", Owner: "root", Group: "root", Mode: 0o644, DirMode: 0o755},
 	{Key: "wifi", Path: WPAConf, Owner: "root", Group: "root", Mode: 0o600, DirMode: 0o755},
 	{Key: "system", Path: UserConf, Owner: "root", Group: "root", Mode: 0o600, DirMode: 0o755},
 	{Key: "updates", Path: "/var/lib/m17os/autoupdate.conf", Owner: "root", Group: "root", Mode: 0o644, DirMode: 0o755},

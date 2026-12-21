@@ -311,6 +311,7 @@ func (s *Server) setupRestore(w http.ResponseWriter, r *http.Request) {
 var backupItemTitles = map[string]string{
 	"gateway":       "Gateway settings (station, radio, reflector)",
 	"overridehosts": "Override host file",
+	"screen":        "Status screen",
 	"wifi":          "WiFi networks",
 	"system":        "Hostname, time zone, m17 password and SSH password logins",
 	"updates":       "Automatic updates",

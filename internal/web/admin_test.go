@@ -522,13 +522,55 @@ func TestAdminHosts(t *testing.T) {
 	}
 }
 
+// TestAdminScreen: the status screen is off at first, turned on, and off
+// again; one set up in the settings file is shown and left alone.
+func TestAdminScreen(t *testing.T) {
+	h := newHarness(t)
+	h.runWizard(h.client)
+	post := func(v url.Values) (int, string, string) {
+		t.Helper()
+		v.Set("action", "save")
+		return h.postFrom(h.client, "/admin/screen", "/admin/screen/screen", v)
+	}
+	expect := func(what string, want platform.StatusScreen, texts ...string) {
+		t.Helper()
+		if got, _ := h.fake.StatusScreen(t.Context()); got != want {
+			t.Errorf("%s: %+v, want %+v", what, got, want)
+		}
+		_, _, body := h.get(h.client, "/admin/screen")
+		for _, x := range texts {
+			if !strings.Contains(body, x) {
+				t.Errorf("%s: the page lacks %q", what, x)
+			}
+		}
+	}
+	expect("at first", platform.StatusScreen{Kind: "none"}, `value="none" selected`)
+
+	code, loc, _ := post(url.Values{"screen": {"sh1106"}, "rotate": {"1"}})
+	h.expectRedirect(code, loc, "/admin/screen#screen")
+	expect("on", platform.StatusScreen{Kind: "sh1106", Rotate: true}, "The screen is starting", `value="sh1106" selected`, `name="rotate" value="1" checked`)
+
+	if code, _, body := post(url.Values{"screen": {"6; reboot"}}); code != http.StatusUnprocessableEntity || !strings.Contains(body, "Choose a screen.") {
+		t.Errorf("unknown screen: %d", code)
+	}
+	code, loc, _ = post(url.Values{"screen": {"none"}})
+	h.expectRedirect(code, loc, "/admin/screen#screen")
+	expect("off", platform.StatusScreen{Kind: "none", Rotate: true}, "The screen is off")
+
+	nextion := platform.StatusScreen{Kind: "other", Name: "Nextion"}
+	h.fake.SetScreen(nextion)
+	expect("from the file", nextion, "Nextion, as in its settings file")
+	post(url.Values{"screen": {"other"}})
+	expect("left alone", nextion, "Nothing changed")
+}
+
 // TestAdminOldSystem: on an image whose admin helper predates the panels,
 // they say so instead of failing.
 func TestAdminOldSystem(t *testing.T) {
 	h := newHarness(t)
 	h.runWizard(h.client)
 	h.fake.SetUnsupported(true)
-	for _, p := range []string{"/admin/network", "/admin/expert", "/admin/security", "/admin/updates", "/admin/logs?log=system"} {
+	for _, p := range []string{"/admin/network", "/admin/screen", "/admin/expert", "/admin/security", "/admin/updates", "/admin/logs?log=system"} {
 		code, _, body := h.get(h.client, p)
 		if code != 200 || !strings.Contains(body, "This system version can") {
 			t.Errorf("%s on an old system: %d", p, code)

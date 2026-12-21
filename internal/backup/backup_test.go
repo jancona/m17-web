@@ -24,6 +24,7 @@ func hotspot(t *testing.T, host, call string) string {
 		"/var/lib/m17-gateway/M17Hosts.txt":           "hosts\n",
 		WPAConf:                                       "country=US\nnetwork={\n\tssid=\"Home\"\n\tpsk=abc\n}\nnetwork={\n\tssid=\"Phone\"\n}\n",
 		UserConf:                                      "user_password_hash=$6$x\nenable_ssh_password=false\nhostname=" + host + "\ntimezone=America/New_York\n",
+		"/etc/mmdvm-display/MMDVM-Display.ini":        "[General]\nDisplay=OLED\n",
 		"/var/lib/m17os/autoupdate.conf":              "AUTO_UPDATE=auto\n",
 		"/var/lib/m17os/rolled-back":                  "x\n",
 		"/var/lib/m17-web/admin-password":             "$2a$hash\n",
@@ -82,7 +83,7 @@ func TestCreateHoldsTheItemsOnly(t *testing.T) {
 	}
 	bk := read(t, buf.Bytes())
 	for _, p := range []string{GatewayINI, WPAConf, UserConf, AuthKeys, "/var/lib/m17-web/admin-password",
-		"/var/lib/m17os/autoupdate.conf", "/etc/dropbear/dropbear_ed25519_host_key", "/etc/dropbear/dropbear_ed25519_host_key.pub"} {
+		"/etc/mmdvm-display/MMDVM-Display.ini", "/var/lib/m17os/autoupdate.conf", "/etc/dropbear/dropbear_ed25519_host_key", "/etc/dropbear/dropbear_ed25519_host_key.pub"} {
 		if !bk.Has(p) {
 			t.Errorf("backup lacks %s", p)
 		}
@@ -247,7 +248,7 @@ func TestCheckChanges(t *testing.T) {
 	if c.CurrentHostname != "first" || c.HostKeys != "same" || c.WiFiAdded != nil || c.WiFiRemoved != nil || c.SSHAdded != nil || c.SSHRemoved != nil {
 		t.Errorf("same hotspot: %+v", c)
 	}
-	if got := strings.Join(c.Same, ","); got != "gateway,wifi,system,updates,adminpassword,sshkeys,hostkeys" {
+	if got := strings.Join(c.Same, ","); got != "gateway,screen,wifi,system,updates,adminpassword,sshkeys,hostkeys" {
 		t.Errorf("same items = %s", got)
 	}
 
@@ -258,7 +259,7 @@ func TestCheckChanges(t *testing.T) {
 	if c.CurrentHostname != "second" || c.CurrentCallsign != "W1AW" || c.HostKeys != "replaced" {
 		t.Errorf("other hotspot: %+v", c)
 	}
-	if got := strings.Join(c.Same, ","); got != "updates,adminpassword" {
+	if got := strings.Join(c.Same, ","); got != "screen,updates,adminpassword" {
 		t.Errorf("same items on another hotspot = %s", got)
 	}
 	if strings.Join(c.WiFiAdded, ",") != "Phone" || strings.Join(c.WiFiRemoved, ",") != "Shack" {
