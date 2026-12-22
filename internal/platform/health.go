@@ -93,8 +93,13 @@ func readGatewayLog(lines []string) gatewayLogState {
 
 // gatewayProblems turns the log state into problems, at now; running says
 // whether a gateway process exists, and age how long it has run.
+//
+// The state comes from the end of the log only, and a busy reflector pushes
+// the gateway's start out of it. No start there means the gateway has logged
+// a lot since, so it did connect to its modem.
 func gatewayProblems(st gatewayLogState, running bool, age time.Duration, now time.Time) []Problem {
 	var ps []Problem
+	connected := st.Connected || len(st.Starts) == 0
 	recent := 0
 	for _, t := range st.Failed {
 		if !t.IsZero() && now.Sub(t) < restartsWindow {
@@ -106,10 +111,10 @@ func gatewayProblems(st gatewayLogState, running bool, age time.Duration, now ti
 		ps = append(ps, Problem{Level: "error", Title: "The gateway isn't running.", Detail: st.LastError, Page: "logs"})
 	case recent >= restartsMax:
 		ps = append(ps, Problem{Level: "error", Title: "The gateway keeps failing: it stopped " + strconv.Itoa(recent) + " times in the last 10 minutes and was restarted.", Detail: st.LastError, Page: "logs"})
-	case !st.Connected && age > modemGrace:
+	case !connected && age > modemGrace:
 		ps = append(ps, Problem{Level: "error", Title: "The gateway can't reach its radio HAT.", Detail: st.LastError, Page: "radio"})
 	}
-	if running && st.Connected && st.Unreachable && age > reflectorGrace {
+	if running && connected && st.Unreachable && age > reflectorGrace {
 		ps = append(ps, Problem{Level: "warn", Title: "The gateway can't reach the reflector " + st.Reflector + ". It keeps trying.", Page: "station"})
 	}
 	return ps

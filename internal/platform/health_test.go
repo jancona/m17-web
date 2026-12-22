@@ -60,6 +60,13 @@ func TestGatewayProblems(t *testing.T) {
 		ago(time.Hour) + ".8 [INFO] Connected to MMDVM modem on /dev/ttyAMA0",
 		ago(time.Hour) + ".9 [INFO] Can't reach reflector M17-XYZ 1.2.3.4:17000 yet (i/o timeout); retrying",
 	}
+	// A busy reflector: the start is no longer in the lines read
+	busy := []string{
+		ago(2*time.Minute) + ".1 [INFO] Reflector voice from N0CALL D to @ALL (M17-M17 A): 14.4 s",
+		ago(time.Minute) + ".1 [INFO] Reflector voice from N0CALL D to @ALL (M17-M17 A): 0.6 s",
+	}
+	busyUnreachable := append(busy[:len(busy):len(busy)],
+		ago(30*time.Second)+".9 [INFO] Can't reach reflector M17-XYZ 1.2.3.4:17000 yet (i/o timeout); retrying")
 	for _, tc := range []struct {
 		name    string
 		log     []string
@@ -76,6 +83,8 @@ func TestGatewayProblems(t *testing.T) {
 		{"no modem, running", sx, true, 10 * time.Minute, "The gateway can't reach its radio HAT.", "unexpected chip version"},
 		{"just started", sx, true, 5 * time.Second, "", ""},
 		{"reflector", unreachable, true, time.Hour, "The gateway can't reach the reflector M17-XYZ", ""},
+		{"start scrolled away", busy, true, 11 * time.Hour, "", ""},
+		{"start scrolled away, reflector", busyUnreachable, true, 11 * time.Hour, "The gateway can't reach the reflector M17-XYZ", ""},
 	} {
 		ps := gatewayProblems(readGatewayLog(tc.log), tc.running, tc.age, now)
 		if tc.want == "" {
